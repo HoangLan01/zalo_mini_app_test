@@ -39,14 +39,14 @@ npm run dev
 ## Env va topology production
 
 - Topology da chot:
-  - `frontend`: public app origin tren domain `phuongtungthien.com`
-  - `admin`: `https://admin.phuongtungthien.com`
-  - `backend`: `https://api.phuongtungthien.com`
-- Frontend va admin production deu phai build voi `VITE_API_URL=https://api.phuongtungthien.com`.
+  - `frontend`: public app origin tren domain `phuongtungthien.vn`
+  - `admin`: `https://admin.phuongtungthien.vn`
+  - `backend`: `https://api.phuongtungthien.vn`
+- Frontend va admin production deu phai build voi `VITE_API_URL=https://api.phuongtungthien.vn`.
 - Backend production can khai bao toi thieu:
-  - `APP_URL=https://phuongtungthien.com`
-  - `ADMIN_APP_URL=https://admin.phuongtungthien.com`
-  - `COOKIE_DOMAIN=api.phuongtungthien.com`
+  - `APP_URL=https://phuongtungthien.vn`
+  - `ADMIN_APP_URL=https://admin.phuongtungthien.vn`
+  - `COOKIE_DOMAIN=api.phuongtungthien.vn`
   - `ADMIN_COOKIE_SAME_SITE=strict` hoac gia tri da duoc kiem thu theo flow thuc te
 - `ENABLE_DEV_AUTH` va `VITE_ENABLE_DEV_AUTH` phai de `false` trong moi truong public.
 

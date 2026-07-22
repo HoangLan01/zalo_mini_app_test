@@ -137,7 +137,7 @@ Invoke-Check "Frontend Build" "[9/12] Building frontend with explicit production
     Push-Location $root
     $oldApiUrl = $env:VITE_API_URL
     $oldOaId = $env:VITE_ZALO_OA_ID
-    $env:VITE_API_URL = "https://api.phuongtungthien.com"
+    $env:VITE_API_URL = "https://api.phuongtungthien.vn"
     $env:VITE_ZALO_OA_ID = "example_oa_id"
     npm run build 2>&1 | Out-Null
     $env:VITE_API_URL = $oldApiUrl
@@ -162,7 +162,7 @@ Test-ExpectedFailure "Frontend Missing API Guard" "[10/12] Verifying frontend pr
 Invoke-Check "Admin Build" "[11/12] Building admin with explicit production env..." {
     Push-Location $adminDir
     $oldApiUrl = $env:VITE_API_URL
-    $env:VITE_API_URL = "https://api.phuongtungthien.com"
+    $env:VITE_API_URL = "https://api.phuongtungthien.vn"
     npm run build 2>&1 | Out-Null
     $env:VITE_API_URL = $oldApiUrl
     Pop-Location
