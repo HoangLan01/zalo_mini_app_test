@@ -1,18 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { Page, Box, Text, Input, Select, Button, useSnackbar } from 'zmp-ui';
 import { useNavigate } from 'zmp-ui';
 import { openChat, chooseImage } from 'zmp-sdk/apis';
 import PageHeader from '@/components/PageHeader';
-import { useUserStore } from '@/store/userStore';
-import { logDevError, requestPhoneNumber } from '@/utils/zaloHelper';
+import { logDevError } from '@/utils/zaloHelper';
 
 const ReviewPage: React.FC = () => {
   const navigate = useNavigate();
   const snackbar = useSnackbar();
-  const { userInfo, fetchUser } = useUserStore();
-  
-  const [phoneNumber, setPhoneNumber] = useState('Đang lấy...');
-  const [phoneNumberToken, setPhoneNumberToken] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [userName, setUserName] = useState('');
   const [unit, setUnit] = useState('');
   const [rating, setRating] = useState(0);
@@ -26,31 +22,6 @@ const ReviewPage: React.FC = () => {
   const [botVisible, setBotVisible] = useState(true);
   const dragItem = useRef<any>(null);
   const botRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!userInfo) {
-      fetchUser();
-    } else {
-      setUserName(userInfo.name);
-    }
-  }, [userInfo, fetchUser]);
-
-  useEffect(() => {
-    const getPhone = async () => {
-      try {
-        const token = await requestPhoneNumber();
-        if (token) {
-          setPhoneNumber('Đã xác thực qua Zalo');
-          setPhoneNumberToken(token);
-        } else {
-          setPhoneNumber('Chưa xác thực');
-        }
-      } catch (error) {
-        setPhoneNumber('Lỗi xác thực');
-      }
-    };
-    getPhone();
-  }, []);
 
   const handlePickImages = async () => {
     try {
@@ -93,7 +64,7 @@ const ReviewPage: React.FC = () => {
     const ratingTexts = ['Rất không hài lòng', 'Không hài lòng', 'Bình thường', 'Hài lòng', 'Rất hài lòng'];
     const message = `[ĐÁNH GIÁ MỚI]
 - Người gửi: ${userName || 'Ẩn danh'}
-- SĐT: ${phoneNumber}
+- SĐT: ${phoneNumber || 'Không cung cấp'}
 - Đơn vị: ${unit}
 - Mức độ: ${rating} sao (${ratingTexts[rating - 1]})
 - Nội dung: ${content}`;
@@ -174,8 +145,8 @@ const ReviewPage: React.FC = () => {
           </Text>
           <Input 
             value={phoneNumber}
-            disabled
-            style={{ backgroundColor: '#F0F2F5', color: '#1C1C1E' }}
+            onChange={(e) => setPhoneNumber(e.target.value.replace(/[^\d]/g, '').slice(0, 11))}
+            placeholder="Nhập số điện thoại (không bắt buộc)"
           />
         </Box>
 

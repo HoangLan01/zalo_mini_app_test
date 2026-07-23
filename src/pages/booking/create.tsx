@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Page, Box, Text, Select, useSnackbar, DatePicker, Input } from 'zmp-ui';
 import { useNavigate } from 'zmp-ui';
 import PageHeader from '@/components/PageHeader';
-import { useUserStore } from '@/store/userStore';
 import { apiCall } from '@/services/api';
 import { logDevError } from '@/utils/zaloHelper';
 
@@ -41,8 +40,6 @@ const formatApiDate = (value: Date) => {
 const BookingCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const snackbar = useSnackbar();
-  const { userInfo, fetchUser } = useUserStore();
-  
   const [userName, setUserName] = useState('');
   const [phone, setPhone] = useState('');
   const [category, setCategory] = useState('');
@@ -50,14 +47,6 @@ const BookingCreatePage: React.FC = () => {
   const [date, setDate] = useState<Date>(new Date());
   const [time, setTime] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!userInfo) {
-      fetchUser();
-    } else {
-      setUserName(userInfo.name);
-    }
-  }, [userInfo, fetchUser]);
 
   const handleSubmit = async () => {
     if (!userName.trim() || !phone.trim() || !category || !time || !description.trim()) {

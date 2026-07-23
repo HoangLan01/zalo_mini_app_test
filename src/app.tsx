@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { App, ZMPRouter, SnackbarProvider, AnimationRoutes, Route } from 'zmp-ui';
 
 import BottomNav from '@/components/BottomNav';
@@ -22,15 +22,8 @@ import HeritageIndexPage from '@/pages/heritage/index';
 import HeritageDetailPage from '@/pages/heritage/detail';
 import EventsIndexPage from '@/pages/events/index';
 import EventsDetailPage from '@/pages/events/detail';
-import { useUserStore } from '@/store/userStore';
 
 const MyApp: React.FC = () => {
-  const fetchUser = useUserStore((state) => state.fetchUser);
-
-  useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
-
   return (
     <App>
       <SnackbarProvider>

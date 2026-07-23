@@ -26,7 +26,7 @@
     "react-dom": "^18.2.0",
     "react-transition-group": "^4.4.5",
     "sass": "^1.99.0",
-    "zmp-sdk": "^2.51.6",
+    "zmp-sdk": "^2.51.8",
     "zmp-ui": "^1.11.14",
     "zustand": "^5.0.12"
   },

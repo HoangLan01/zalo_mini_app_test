@@ -235,6 +235,9 @@ const FeedbackCreatePage: React.FC = () => {
 
               <Box>
                 <Text style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)', fontSize: '15px' }}>Vị trí</Text>
+                <Text style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '10px' }}>
+                  Không bắt buộc. Vị trí chỉ được dùng để xác định nơi xảy ra phản ánh; bạn vẫn có thể gửi phản ánh nếu bỏ qua.
+                </Text>
                 {locationObj ? (
                   <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--success-light)' }}>
                     <Text style={{ color: 'var(--success)', fontWeight: 600, fontSize: '13px' }}>

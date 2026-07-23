@@ -8,7 +8,7 @@ export function logDevError(message: string, error: unknown) {
 
 export async function getZaloUserInfo() {
   try {
-    const { userInfo } = await getUserInfo({ autoRequestPermission: true });
+    const { userInfo } = await getUserInfo();
     return userInfo;
   } catch (error) {
     logDevError('Error fetching Zalo User Info:', error);

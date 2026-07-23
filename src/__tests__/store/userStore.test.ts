@@ -24,6 +24,7 @@ describe('useUserStore', () => {
     await fetchUser();
 
     const state = useUserStore.getState();
+    expect(getUserInfo).toHaveBeenCalledWith();
     expect(state.userInfo).toEqual({
       id: 'mock-zalo-user-id',
       name: 'Mock User',
