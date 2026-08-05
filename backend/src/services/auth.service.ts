@@ -24,6 +24,18 @@ const signToken = (payload: { userId: string; zaloId?: string | null; role: User
   );
 };
 
+const resolveZaloDisplayName = (zaloData: { id?: unknown; name?: unknown }) => {
+  if (typeof zaloData.name === 'string' && zaloData.name.trim()) {
+    return zaloData.name.trim();
+  }
+
+  if (typeof zaloData.id === 'string' && zaloData.id.trim()) {
+    return `Zalo user ${zaloData.id.trim().slice(-6)}`;
+  }
+
+  return 'Zalo user';
+};
+
 export const loginWithZalo = async (accessToken: string) => {
   try {
     const response = await axios.get('https://graph.zalo.me/v2.0/me', {
@@ -37,16 +49,18 @@ export const loginWithZalo = async (accessToken: string) => {
       throw new AppError('INVALID_ZALO_TOKEN', 'Xác thực Zalo thất bại', 401);
     }
 
+    const displayName = resolveZaloDisplayName(zaloData);
+
     const user = await prisma.user.upsert({
       where: { zaloId: zaloData.id },
       update: {
-        displayName: zaloData.name,
+        displayName,
         avatarUrl: zaloData.picture?.data?.url || undefined,
         status: UserStatus.ACTIVE
       },
       create: {
         zaloId: zaloData.id,
-        displayName: zaloData.name,
+        displayName,
         avatarUrl: zaloData.picture?.data?.url,
         role: 'USER',
         status: UserStatus.ACTIVE

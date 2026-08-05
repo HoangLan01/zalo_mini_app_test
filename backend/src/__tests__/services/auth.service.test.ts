@@ -35,6 +35,30 @@ describe('loginWithZalo', () => {
     expect(result.user.zaloId).toBe('zalo-123');
   });
 
+  it('should fallback displayName when Zalo API does not return name', async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: {
+        id: '1256105827993539064',
+        picture: { data: { url: 'https://example.com/avatar.jpg' } },
+      },
+    });
+    const mockUser = createMockUser({ zaloId: '1256105827993539064', displayName: 'Zalo user 539064' });
+    prismaMock.user.upsert.mockResolvedValue(mockUser);
+
+    await authService.loginWithZalo('valid-zalo-token');
+
+    expect(prismaMock.user.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          displayName: 'Zalo user 539064',
+        }),
+        update: expect.objectContaining({
+          displayName: 'Zalo user 539064',
+        }),
+      })
+    );
+  });
+
   it('should throw INVALID_ZALO_TOKEN when Zalo API returns error', async () => {
     mockedAxios.get.mockResolvedValue({ data: { error: -1, message: 'invalid token' } });
 
