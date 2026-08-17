@@ -283,7 +283,10 @@ const IndexPage: React.FC = () => {
           <span className="home-brand-logo">
             <img src={wardLogo} alt="Logo Phường Tùng Thiện" />
           </span>
-          <Text className="home-brand-title">Phường Tùng Thiện</Text>
+          <span className="home-brand-copy">
+            <Text className="home-brand-title">Phường Tùng Thiện</Text>
+            <Text className="home-brand-subtitle">Zalo Mini App</Text>
+          </span>
         </div>
       </header>
 
@@ -321,36 +324,24 @@ const IndexPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="admin-banner" aria-label="Hành chính hiện đại">
-          <div className="admin-banner-art" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
+        <section className="home-section home-section-quick" aria-label="Chức năng nhanh">
+          <Text className="home-section-title">Thao tác nhanh</Text>
+          <div className="quick-actions">
+            {quickActions.map((action) => (
+              <button
+                key={action.title}
+                className={`quick-action-card quick-action-card-${action.tone}`}
+                type="button"
+                onClick={action.onClick}
+              >
+                <span className="quick-action-icon">
+                  <Icon name={action.icon} size={20} />
+                </span>
+                <span className="quick-action-title">{action.title}</span>
+                <span className="quick-action-subtitle">{action.subtitle}</span>
+              </button>
+            ))}
           </div>
-          <Text className="admin-banner-title">Hành chính hiện đại - Phục vụ người dân</Text>
-          <Text className="admin-banner-copy">Minh bạch - Nhanh chóng - Tiện lợi</Text>
-          <button className="admin-banner-button" type="button" onClick={() => navigateFromHome('/dvc')}>
-            <span>Tìm hiểu thêm</span>
-            <Icon name="arrow" size={18} />
-          </button>
-        </section>
-
-        <section className="quick-actions" aria-label="Chức năng nhanh">
-          {quickActions.map((action) => (
-            <button
-              key={action.title}
-              className={`quick-action-card quick-action-card-${action.tone}`}
-              type="button"
-              onClick={action.onClick}
-            >
-              <span className="quick-action-icon">
-                <Icon name={action.icon} size={20} />
-              </span>
-              <span className="quick-action-title">{action.title}</span>
-              <span className="quick-action-subtitle">{action.subtitle}</span>
-            </button>
-          ))}
         </section>
 
         <section className="home-section">
@@ -376,6 +367,21 @@ const IndexPage: React.FC = () => {
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="admin-banner" aria-label="Hành chính hiện đại">
+          <div className="admin-banner-art" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <Text className="admin-banner-title">Hành chính hiện đại - Phục vụ người dân</Text>
+          <Text className="admin-banner-copy">Minh bạch - Nhanh chóng - Tiện lợi</Text>
+          <button className="admin-banner-button" type="button" onClick={() => navigateFromHome('/dvc')}>
+            <span>Tìm hiểu thêm</span>
+            <Icon name="arrow" size={18} />
+          </button>
         </section>
 
         <section className="home-section">

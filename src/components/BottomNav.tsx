@@ -44,7 +44,7 @@ const BottomNav = () => {
   const isHome = location.pathname === '/';
 
   return (
-    <BottomNavigation fixed activeKey={isHome ? '/' : 'chat'} style={{ backgroundColor: '#FFFFFF', zIndex: 1000 }}>
+    <BottomNavigation fixed activeKey={isHome ? '/' : 'chat'} className="app-bottom-nav">
       <BottomNavigation.Item
         key="/"
         label="Trang chủ"
