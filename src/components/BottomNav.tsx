@@ -9,10 +9,11 @@ const HomeIcon = ({ active }: { active?: boolean }) => (
     height="22"
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? 'var(--primary, #0052cc)' : '#8f9499'}
+    stroke={active ? 'var(--bottom-nav-active)' : 'var(--bottom-nav-inactive)'}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
+    aria-hidden="true"
   >
     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
     <polyline points="9 22 9 12 15 12 15 22" />
@@ -25,12 +26,48 @@ const ChatIcon = ({ active }: { active?: boolean }) => (
     height="22"
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? 'var(--primary, #0052cc)' : '#8f9499'}
+    stroke={active ? 'var(--bottom-nav-active)' : 'var(--bottom-nav-inactive)'}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
+    aria-hidden="true"
   >
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+const SummaryIcon = ({ active }: { active?: boolean }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={active ? 'var(--bottom-nav-active)' : 'var(--bottom-nav-inactive)'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M5 20V11" />
+    <path d="M12 20V4" />
+    <path d="M19 20v-6" />
+  </svg>
+);
+
+const ProfileIcon = ({ active }: { active?: boolean }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={active ? 'var(--bottom-nav-active)' : 'var(--bottom-nav-inactive)'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
   </svg>
 );
 
@@ -41,10 +78,15 @@ const BottomNav = () => {
   const hiddenRoutes = ['/vneid', '/ihanoi', '/dvc', '/quiz-take', '/ttdt'];
   if (hiddenRoutes.includes(location.pathname)) return null;
 
-  const isHome = location.pathname === '/';
+  const activeKey =
+    location.pathname === '/summary'
+      ? '/summary'
+      : location.pathname === '/profile'
+        ? '/profile'
+        : '/';
 
   return (
-    <BottomNavigation fixed activeKey={isHome ? '/' : 'chat'} className="app-bottom-nav">
+    <BottomNavigation fixed activeKey={activeKey} className="app-bottom-nav">
       <BottomNavigation.Item
         key="/"
         label="Trang chủ"
@@ -56,8 +98,15 @@ const BottomNav = () => {
         }}
       />
       <BottomNavigation.Item
+        key="/summary"
+        label="Tổng hợp"
+        icon={<SummaryIcon />}
+        activeIcon={<SummaryIcon active />}
+        onClick={() => navigate('/summary')}
+      />
+      <BottomNavigation.Item
         key="chat"
-        label="Nhắn tin OA"
+        label="Hỏi đáp"
         icon={<ChatIcon />}
         activeIcon={<ChatIcon active />}
         onClick={async () => {
@@ -72,6 +121,13 @@ const BottomNav = () => {
             window.open(`https://zalo.me/${oaId}`, '_blank');
           }
         }}
+      />
+      <BottomNavigation.Item
+        key="/profile"
+        label="Cá nhân"
+        icon={<ProfileIcon />}
+        activeIcon={<ProfileIcon active />}
+        onClick={() => navigate('/profile')}
       />
     </BottomNavigation>
   );

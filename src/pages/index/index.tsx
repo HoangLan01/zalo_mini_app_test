@@ -3,6 +3,8 @@ import { Page, Text, useNavigate } from 'zmp-ui';
 import { openChat } from 'zmp-sdk/apis';
 
 import wardLogo from '../../../images/anh_logo.jpg';
+import homeBanner from '../../../images/new_images/thumbnail1.png';
+import { AppCard, InteractiveCard, SectionHeader, ShortcutTile } from '@/components/ui';
 import { useUserStore } from '@/store/userStore';
 import {
   consumeHomeScrollRestoration,
@@ -271,7 +273,13 @@ const IndexPage: React.FC = () => {
     { title: 'Trang TTĐT', icon: 'globe' as IconName, tone: 'violet', path: '/ttdt' },
     { title: 'Sự kiện', icon: 'spark' as IconName, tone: 'orange', path: '/events' },
     { title: 'Di tích', icon: 'landmark' as IconName, tone: 'emerald', path: '/heritage' },
-    { title: 'Kiến thức CĐS', icon: 'bulb' as IconName, tone: 'yellow', path: '/quiz', isNew: true },
+    {
+      title: 'Kiến thức CĐS',
+      icon: 'bulb' as IconName,
+      tone: 'yellow',
+      path: '/quiz',
+      isNew: true,
+    },
     { title: 'Giáo dục', icon: 'education' as IconName, tone: 'pink', path: '/education' },
     { title: 'Quy hoạch', icon: 'map' as IconName, tone: 'teal', path: '/planning' },
   ];
@@ -291,20 +299,30 @@ const IndexPage: React.FC = () => {
       </header>
 
       <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-hero-grid" />
-        <Text className="home-hero-kicker">Zalo Mini App</Text>
-        <Text id="home-title" className="home-hero-title">
+        <h1 id="home-title" className="home-hero-accessible-title">
           Phường Tùng Thiện
-        </Text>
+        </h1>
+        <img
+          className="home-hero-image"
+          src={homeBanner}
+          width={2048}
+          height={768}
+          loading="eager"
+          decoding="async"
+          alt="Banner giới thiệu Phường Tùng Thiện, Hà Nội - Đổi mới, đoàn kết, phát triển, bền vững"
+        />
       </section>
 
       <main className="home-content">
-        <section className="citizen-card" aria-label="Định danh công dân">
+        <AppCard className="citizen-card" variant="elevated" aria-label="Định danh công dân">
           <div className="citizen-profile">
             <div className="citizen-identity">
               <img
                 className="citizen-avatar"
-                src={userInfo?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&h=120&fit=crop'}
+                src={
+                  userInfo?.avatar ||
+                  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&h=120&fit=crop'
+                }
                 alt="Ảnh đại diện"
               />
               <div className="citizen-badge">
@@ -314,7 +332,10 @@ const IndexPage: React.FC = () => {
             </div>
             <div className="citizen-copy">
               <Text className="citizen-greeting">{getGreeting()}</Text>
-              <div className={`citizen-name${shouldAnimateName ? ' is-marquee' : ''}`} aria-label={citizenName}>
+              <div
+                className={`citizen-name${shouldAnimateName ? ' is-marquee' : ''}`}
+                aria-label={citizenName}
+              >
                 <span className="citizen-name-track">
                   <span>{citizenName}</span>
                   {shouldAnimateName && <span aria-hidden="true">{citizenName}</span>}
@@ -322,54 +343,58 @@ const IndexPage: React.FC = () => {
               </div>
             </div>
           </div>
-        </section>
+        </AppCard>
 
         <section className="home-section home-section-quick" aria-label="Chức năng nhanh">
-          <Text className="home-section-title">Thao tác nhanh</Text>
+          <SectionHeader title="Thao tác nhanh" />
           <div className="quick-actions">
             {quickActions.map((action) => (
-              <button
+              <ShortcutTile
                 key={action.title}
                 className={`quick-action-card quick-action-card-${action.tone}`}
-                type="button"
+                label={action.title}
+                description={action.subtitle}
+                icon={<Icon name={action.icon} size={20} />}
                 onClick={action.onClick}
-              >
-                <span className="quick-action-icon">
-                  <Icon name={action.icon} size={20} />
-                </span>
-                <span className="quick-action-title">{action.title}</span>
-                <span className="quick-action-subtitle">{action.subtitle}</span>
-              </button>
+              />
             ))}
           </div>
         </section>
 
-        <section className="home-section">
-          <div className="home-section-heading">
-            <Text className="home-section-title">Dịch vụ công</Text>
-            <button type="button" className="home-section-link" onClick={() => navigateFromHome('/dvc')}>
-              Tất cả
-            </button>
-          </div>
+        <section
+          className="home-section home-section-services"
+          aria-labelledby="public-services-title"
+        >
+          <SectionHeader
+            id="public-services-title"
+            title="Dịch vụ công"
+            action={
+              <button
+                type="button"
+                className="home-section-link"
+                onClick={() => navigateFromHome('/dvc')}
+              >
+                Tất cả
+              </button>
+            }
+          />
           <div className="public-service-grid">
             {publicServices.map((service) => (
-              <button
+              <InteractiveCard
                 key={service.title}
-                type="button"
                 className="public-service-card"
+                title={service.title}
+                description={service.description}
+                icon={<Icon name={service.icon} size={20} />}
+                trailing={<Icon name="arrow" size={18} />}
                 onClick={() => navigateFromHome(service.path, { title: service.title })}
-              >
-                <span className={`service-icon service-icon-${service.tone}`}>
-                  <Icon name={service.icon} size={19} />
-                </span>
-                <span className="service-title">{service.title}</span>
-                <span className="service-description">{service.description}</span>
-              </button>
+                data-tone={service.tone}
+              />
             ))}
           </div>
         </section>
 
-        <section className="admin-banner" aria-label="Hành chính hiện đại">
+        <AppCard className="admin-banner" variant="media" aria-label="Hành chính hiện đại">
           <div className="admin-banner-art" aria-hidden="true">
             <span />
             <span />
@@ -378,14 +403,18 @@ const IndexPage: React.FC = () => {
           </div>
           <Text className="admin-banner-title">Hành chính hiện đại - Phục vụ người dân</Text>
           <Text className="admin-banner-copy">Minh bạch - Nhanh chóng - Tiện lợi</Text>
-          <button className="admin-banner-button" type="button" onClick={() => navigateFromHome('/dvc')}>
+          <button
+            className="admin-banner-button"
+            type="button"
+            onClick={() => navigateFromHome('/dvc')}
+          >
             <span>Tìm hiểu thêm</span>
             <Icon name="arrow" size={18} />
           </button>
-        </section>
+        </AppCard>
 
-        <section className="home-section">
-          <Text className="home-section-title">Khám phá thêm</Text>
+        <section className="home-section home-section-explore" aria-labelledby="explore-title">
+          <SectionHeader id="explore-title" title="Khám phá thêm" />
           <div className="explore-grid">
             {exploreItems.map((item) => (
               <button
@@ -419,16 +448,31 @@ const IndexPage: React.FC = () => {
             if (event.target === event.currentTarget) setShowFeedbackTypeModal(false);
           }}
         >
-          <section className="feedback-choice-sheet" role="dialog" aria-modal="true" aria-labelledby="feedback-choice-title">
+          <section
+            className="feedback-choice-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-choice-title"
+          >
             <header className="feedback-choice-header">
-              <Text id="feedback-choice-title" className="feedback-choice-title">Chọn loại phản ánh</Text>
+              <Text id="feedback-choice-title" className="feedback-choice-title">
+                Chọn loại phản ánh
+              </Text>
               <button
                 type="button"
                 className="feedback-choice-close"
                 aria-label="Đóng"
                 onClick={() => setShowFeedbackTypeModal(false)}
               >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                >
                   <path d="M18 6 6 18" />
                   <path d="m6 6 12 12" />
                 </svg>
@@ -436,9 +480,22 @@ const IndexPage: React.FC = () => {
             </header>
 
             <div className="feedback-choice-body">
-              <button type="button" className="feedback-choice-card" onClick={() => openFeedbackList('SERVICE_ATTITUDE')}>
+              <button
+                type="button"
+                className="feedback-choice-card"
+                onClick={() => openFeedbackList('SERVICE_ATTITUDE')}
+              >
                 <span className="feedback-choice-icon feedback-choice-icon-blue" aria-hidden="true">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M16 11a4 4 0 1 0-8 0" />
                     <path d="M4.5 20a6.5 6.5 0 0 1 11 0" />
                     <path d="m17 15 1.7 1.7L22 13.4" />
@@ -455,8 +512,20 @@ const IndexPage: React.FC = () => {
                 className="feedback-choice-card"
                 onClick={() => openFeedbackList('FIELD')}
               >
-                <span className="feedback-choice-icon feedback-choice-icon-orange" aria-hidden="true">
-                  <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <span
+                  className="feedback-choice-icon feedback-choice-icon-orange"
+                  aria-hidden="true"
+                >
+                  <svg
+                    width="29"
+                    height="29"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M6.5 7.5 8 5h4l1.5 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2h.5Z" />
                     <circle cx="12" cy="13" r="3" />
                     <path d="M18.5 5.5v3" />

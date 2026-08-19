@@ -1,7 +1,16 @@
 import React, { useEffect } from 'react';
-import { Page, Box, Text, Button, useNavigate } from 'zmp-ui';
+import { Page, useNavigate } from 'zmp-ui';
 import { useLocation } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
+import {
+  AppButton,
+  AppCard,
+  AppShell,
+  Badge,
+  ErrorState,
+  LoadingState,
+  SectionHeader,
+} from '@/components/ui';
 import { useQuizStore } from '@/store/quizStore';
 
 const QuizResultPage: React.FC = () => {
@@ -27,16 +36,21 @@ const QuizResultPage: React.FC = () => {
 
   if (isLoading || !result) {
     return (
-      <Page>
-        <PageHeader title="Kết quả" />
-        <Box style={{ padding: '20px', textAlign: 'center' }}>
-          <Text>{error || 'Đang tải kết quả...'}</Text>
-          {error && (
-            <Button onClick={() => navigate('/quiz')} style={{ marginTop: '16px' }}>
-              Quay lại
-            </Button>
+      <Page className="quiz-page">
+        <AppShell
+          header={<PageHeader title="Kết quả" />}
+          contentClassName="quiz-page__content quiz-page__content--loading"
+        >
+          {error ? (
+            <ErrorState
+              title="Không tải được kết quả"
+              description={error}
+              action={<AppButton onClick={() => navigate('/quiz')}>Quay lại</AppButton>}
+            />
+          ) : (
+            <LoadingState label="Đang tải kết quả" rows={3} />
           )}
-        </Box>
+        </AppShell>
       </Page>
     );
   }
@@ -45,96 +59,104 @@ const QuizResultPage: React.FC = () => {
   const isPerfect = result.score === result.maxScore;
 
   return (
-    <Page className="page" style={{ backgroundColor: '#F5F5F5', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title="Kết quả bài thi" />
+    <Page className="quiz-page">
+      <AppShell header={<PageHeader title="Kết quả bài thi" />} contentClassName="quiz-result">
+        <section className="quiz-result__summary" data-perfect={isPerfect || undefined}>
+          <Badge tone={isPerfect ? 'success' : 'info'}>
+            {isPerfect ? 'Hoàn thành xuất sắc' : 'Đã hoàn thành'}
+          </Badge>
+          <p>{result.quizSet.title}</p>
+          <h1>
+            <span>{result.score}</span>/{result.maxScore}
+          </h1>
+          <span className="quiz-result__score-label">Điểm số của bạn</span>
 
-      <Box style={{ flex: 1, overflow: 'auto', paddingBottom: '80px' }}>
-        <Box
-          style={{
-            backgroundColor: isPerfect ? '#10B981' : '#246BFD',
-            padding: '32px 20px',
-            color: '#FFF',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-          }}
-        >
-          <Text style={{ fontSize: '15px', opacity: 0.9, color: '#fff' }}>{result.quizSet.title}</Text>
-          <Text style={{ fontSize: '16px', opacity: 0.9, marginTop: '20px', color: '#fff' }}>Điểm số của bạn</Text>
-          <Text style={{ fontSize: '48px', fontWeight: 800, lineHeight: '1.2', color: '#fff' }}>
-            {result.score}
-            <span style={{ fontSize: '24px', opacity: 0.8 }}>/ {result.maxScore}</span>
-          </Text>
-
-          <div style={{ display: 'flex', gap: '24px', marginTop: '24px', backgroundColor: 'rgba(0,0,0,0.1)', padding: '12px 24px', borderRadius: '12px' }}>
-            <div style={{ textAlign: 'center' }}>
-              <Text style={{ fontSize: '12px', opacity: 0.8, color: '#fff' }}>Thời gian</Text>
-              <Text style={{ fontSize: '16px', fontWeight: 700, color: '#fff' }}>{formatTime(result.timeTaken)}</Text>
+          <dl className="quiz-result__metrics">
+            <div>
+              <dt>Thời gian</dt>
+              <dd>{formatTime(result.timeTaken)}</dd>
             </div>
-            <div style={{ width: '1px', backgroundColor: 'rgba(255,255,255,0.2)' }} />
-            <div style={{ textAlign: 'center' }}>
-              <Text style={{ fontSize: '12px', opacity: 0.8, color: '#fff' }}>Xếp hạng</Text>
-              <Text style={{ fontSize: '16px', fontWeight: 700, color: '#fff' }}>{rank > 0 ? `#${rank}` : 'Ngoài top'}</Text>
+            <div>
+              <dt>Xếp hạng</dt>
+              <dd>{rank > 0 ? `#${rank}` : 'Ngoài top'}</dd>
             </div>
-          </div>
-        </Box>
+          </dl>
+        </section>
 
-        <Box style={{ padding: '20px' }}>
-          <Text style={{ fontSize: '18px', fontWeight: 800, color: '#1A1A1A', marginBottom: '16px' }}>Bảng xếp hạng Top 10</Text>
+        {result.answers.length > 0 && (
+          <section className="quiz-result__section" aria-labelledby="answer-review-title">
+            <SectionHeader
+              id="answer-review-title"
+              title="Xem lại câu trả lời"
+              description="Đáp án đúng và chưa đúng được ghi rõ bằng nhãn trạng thái."
+            />
+            <div className="quiz-answer-review">
+              {result.answers.map((answer, index) => (
+                <AppCard
+                  key={answer.id}
+                  className="quiz-answer-card"
+                  data-correct={answer.isCorrect || undefined}
+                >
+                  <div className="quiz-answer-card__heading">
+                    <span>Câu {index + 1}</span>
+                    <Badge tone={answer.isCorrect ? 'success' : 'error'}>
+                      {answer.isCorrect ? 'Đúng' : 'Chưa đúng'}
+                    </Badge>
+                  </div>
+                  <h3>{answer.questionContent}</h3>
+                  <dl>
+                    <div>
+                      <dt>Bạn chọn</dt>
+                      <dd>{answer.selectedOptionContent || 'Chưa trả lời'}</dd>
+                    </div>
+                    {!answer.isCorrect && answer.correctOptionContent && (
+                      <div>
+                        <dt>Đáp án đúng</dt>
+                        <dd>{answer.correctOptionContent}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </AppCard>
+              ))}
+            </div>
+          </section>
+        )}
 
-          <div style={{ backgroundColor: '#FFF', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <section className="quiz-result__section" aria-labelledby="leaderboard-title">
+          <SectionHeader id="leaderboard-title" title="Bảng xếp hạng Top 10" />
+          <AppCard className="quiz-leaderboard">
             {leaderboard.map((item, index) => {
               const isMe = item.id === result.id;
               return (
                 <div
+                  className="quiz-leaderboard__row"
+                  data-current={isMe || undefined}
                   key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '16px',
-                    borderBottom: index < leaderboard.length - 1 ? '1px solid #F3F4F6' : 'none',
-                    backgroundColor: isMe ? '#EFF6FF' : '#FFF',
-                  }}
                 >
-                  <div
-                    style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      backgroundColor: index === 0 ? '#FEF08A' : index === 1 ? '#E5E7EB' : index === 2 ? '#FED7AA' : '#F3F4F6',
-                      color: index < 3 ? '#92400E' : '#6B7280',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 800,
-                      fontSize: '14px',
-                      marginRight: '16px',
-                    }}
+                  <span
+                    className="quiz-leaderboard__rank"
+                    data-place={index < 3 ? index + 1 : undefined}
                   >
                     {index + 1}
-                  </div>
-
-                  <div style={{ flex: 1 }}>
-                    <Text style={{ fontSize: '15px', fontWeight: isMe ? 800 : 600, color: isMe ? '#1E3A8A' : '#374151' }}>
-                      {item.user.displayName}
-                    </Text>
-                    <Text style={{ fontSize: '12px', color: '#6B7280' }}>{formatTime(item.timeTaken)}</Text>
-                  </div>
-
-                  <Text style={{ fontSize: '16px', fontWeight: 800, color: '#059669' }}>{item.score} đ</Text>
+                  </span>
+                  <span className="quiz-leaderboard__person">
+                    <strong>{item.user.displayName}</strong>
+                    <span>{formatTime(item.timeTaken)}</span>
+                  </span>
+                  {isMe && <Badge tone="primary">Bạn</Badge>}
+                  <strong className="quiz-leaderboard__score">{item.score} điểm</strong>
                 </div>
               );
             })}
-          </div>
-        </Box>
+          </AppCard>
+        </section>
 
-        <Box style={{ padding: '0 20px 20px' }}>
-          <Button fullWidth onClick={() => navigate('/quiz')}>
+        <div className="quiz-result__action">
+          <AppButton fullWidth onClick={() => navigate('/quiz')}>
             Về danh sách chủ đề
-          </Button>
-        </Box>
-      </Box>
+          </AppButton>
+        </div>
+      </AppShell>
     </Page>
   );
 };

@@ -1,158 +1,87 @@
 import React from 'react';
-import { Page, Box, Text } from 'zmp-ui';
-import { useLocation } from 'zmp-ui';
+import { Page, useLocation } from 'zmp-ui';
 import PageHeader from '@/components/PageHeader';
+import { AppCard, AppShell, ErrorState, SectionHeader } from '@/components/ui';
 import { useHeritageStore } from '@/store/heritageStore';
+
+const LandmarkIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m3 9 9-5 9 5M5 10h14M6 10v7M10 10v7M14 10v7M18 10v7M4 20h16M3 17h18" />
+  </svg>
+);
+
+const LocationIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </svg>
+);
 
 const HeritageDetailPage: React.FC = () => {
   const { state } = useLocation();
-  const getHeritageById = useHeritageStore((s) => s.getHeritageById);
+  const getHeritageById = useHeritageStore((store) => store.getHeritageById);
   const heritage = getHeritageById(state?.id as string);
 
-  if (!heritage) {
-    return (
-      <Page className="page" style={{ backgroundColor: 'var(--surface)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-        <PageHeader title="Chi tiết di tích" />
-        <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="animate-float" style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.4 }}>🏛️</div>
-          <Text style={{ color: 'var(--text-muted)' }}>Không tìm thấy thông tin di tích.</Text>
-        </Box>
-      </Page>
-    );
-  }
-
   return (
-    <Page className="page" style={{ backgroundColor: 'var(--surface)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title="Chi tiết di tích" />
-
-      <Box style={{ flex: 1, overflow: 'auto', paddingBottom: '160px' }}>
-        <div className="animate-fade-in" style={{ width: '100%', height: '260px', position: 'relative' }}>
-          <img src={heritage.coverImage} alt={heritage.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: '100px',
-              background: 'linear-gradient(to top, var(--surface-raised), transparent)',
-            }}
-          />
-        </div>
-
-        <Box
-          className="animate-fade-in-up delay-100"
-          style={{
-            padding: '24px 20px',
-            backgroundColor: 'var(--surface-raised)',
-            marginTop: '-24px',
-            borderTopLeftRadius: 'var(--radius-xl)',
-            borderTopRightRadius: 'var(--radius-xl)',
-            position: 'relative',
-            zIndex: 10,
-          }}
-        >
-          <Text
-            style={{
-              fontSize: '22px',
-              fontWeight: 800,
-              color: 'var(--text-primary)',
-              marginBottom: '14px',
-              letterSpacing: '-0.02em',
-              lineHeight: '1.3',
-            }}
-          >
-            {heritage.name}
-          </Text>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '8px',
-              marginBottom: '20px',
-              paddingBottom: '20px',
-              borderBottom: '1px solid var(--border-light)',
-            }}
-          >
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: 'var(--primary-light)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
+    <Page className="content-page">
+      <AppShell
+        header={<PageHeader title="Chi tiết di tích" />}
+        contentClassName="content-page__main content-page__main--detail"
+        contentLabel="Chi tiết di tích"
+      >
+        {!heritage ? (
+          <ErrorState title="Không tìm thấy thông tin di tích." illustration={<LandmarkIcon />} />
+        ) : (
+          <article className="content-detail">
+            <div className="content-detail__hero">
+              <img src={heritage.coverImage} alt={heritage.name} decoding="async" />
             </div>
-            <Text style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: '1.5', marginTop: '5px' }}>
-              {heritage.address}
-            </Text>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <div
-              style={{
-                width: '4px',
-                height: '20px',
-                borderRadius: '2px',
-                background: 'var(--gradient-hero)',
-              }}
-            />
-            <Text style={{ fontSize: '18px', fontWeight: 700, color: 'var(--primary)' }}>Giới thiệu</Text>
-          </div>
+            <div className="content-detail__surface">
+              <h1 className="content-detail__title content-detail__title--heritage">
+                {heritage.name}
+              </h1>
 
-          <div
-            style={{
-              color: 'var(--text-secondary)',
-              lineHeight: '1.8',
-              fontSize: '15px',
-              textAlign: 'justify',
-            }}
-            dangerouslySetInnerHTML={{ __html: heritage.description }}
-          />
+              <AppCard className="content-detail__metadata" variant="base">
+                <div className="content-detail__metadata-row">
+                  <span className="content-detail__metadata-icon">
+                    <LocationIcon />
+                  </span>
+                  <span>
+                    <strong>Địa chỉ</strong>
+                    <span>{heritage.address}</span>
+                  </span>
+                </div>
+              </AppCard>
 
-          {heritage.gallery && heritage.gallery.length > 0 && (
-            <Box className="animate-fade-in-up delay-200" style={{ marginTop: '32px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+              <section className="content-detail__section" aria-labelledby="heritage-intro-title">
+                <SectionHeader id="heritage-intro-title" title="Giới thiệu" />
                 <div
-                  style={{
-                    width: '4px',
-                    height: '20px',
-                    borderRadius: '2px',
-                    background: 'var(--gradient-warm)',
-                  }}
+                  className="content-rich-text heritage-description-content"
+                  dangerouslySetInnerHTML={{ __html: heritage.description }}
                 />
-                <Text style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>📸 Thư viện ảnh</Text>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                {heritage.gallery.map((img: string, idx: number) => (
-                  <img
-                    key={idx}
-                    src={img}
-                    alt={`Ảnh di tích ${idx + 1}`}
-                    className="active-scale"
-                    style={{
-                      width: '100%',
-                      aspectRatio: '1',
-                      objectFit: 'cover',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                    }}
-                  />
-                ))}
-              </div>
-            </Box>
-          )}
-        </Box>
-      </Box>
+              </section>
+
+              {heritage.gallery && heritage.gallery.length > 0 && (
+                <section className="content-gallery" aria-labelledby="heritage-gallery-title">
+                  <SectionHeader id="heritage-gallery-title" title="Thư viện ảnh" />
+                  <div className="content-gallery__grid">
+                    {heritage.gallery.map((img: string, idx: number) => (
+                      <img
+                        key={idx}
+                        src={img}
+                        alt={`Ảnh di tích ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          </article>
+        )}
+      </AppShell>
     </Page>
   );
 };

@@ -25,16 +25,16 @@ Chỉ tách component trình bày, className, CSS và accessibility attributes. 
 
 ## Công việc
 
-- [ ] Thiết kế API props nhỏ, typed và thiên về presentational; không truyền `any`.
-- [ ] Tái sử dụng ZMP UI semantics khi có; không thay framework.
-- [ ] Di chuyển style lặp lại khỏi JSX sang token/class dùng chung theo từng nhóm nhỏ.
-- [ ] Đảm bảo button/icon button có vùng chạm ≥44px và tên truy cập phù hợp.
-- [ ] Decorative icon dùng `aria-hidden`; ảnh có alt theo ngữ cảnh.
-- [ ] Focus ring rõ; pressed state không làm xê dịch layout xung quanh.
-- [ ] Disabled/loading giữ nguyên kích thước control và không phát sinh double-submit.
-- [ ] Header/nav/sticky CTA không che scroll content hoặc keyboard focus.
-- [ ] Accordion có trạng thái expanded được thông báo; không tạo behavior mới cho nhóm hiện chưa collapse.
-- [ ] Viết test component bằng query theo role/label thay vì phụ thuộc class/test id.
+- [x] Thiết kế API props nhỏ, typed và thiên về presentational; không truyền `any`.
+- [x] Tái sử dụng ZMP UI semantics khi có; không thay framework.
+- [x] Di chuyển style lặp lại khỏi JSX sang token/class dùng chung theo từng nhóm nhỏ.
+- [x] Đảm bảo button/icon button có vùng chạm ≥44px và tên truy cập phù hợp.
+- [x] Decorative icon dùng `aria-hidden`; ảnh có alt theo ngữ cảnh.
+- [x] Focus ring rõ; pressed state không làm xê dịch layout xung quanh.
+- [x] Disabled/loading giữ nguyên kích thước control và không phát sinh double-submit.
+- [x] Header/nav/sticky CTA không che scroll content hoặc keyboard focus.
+- [x] Accordion có trạng thái expanded được thông báo; không tạo behavior mới cho nhóm hiện chưa collapse.
+- [x] Viết test component bằng query theo role/label thay vì phụ thuộc class/test id.
 
 ## Ranh giới đặc biệt của BottomNav
 
@@ -53,10 +53,10 @@ Chỉ tách component trình bày, className, CSS và accessibility attributes. 
 
 ## Validation
 
-- [ ] Component tests cho keyboard/focus/disabled/loading/expanded khi áp dụng.
-- [ ] `npm run test`
-- [ ] `npm run typecheck`
-- [ ] `npm run build`
+- [x] Component tests cho keyboard/focus/disabled/loading/expanded khi áp dụng.
+- [x] `npm run test`
+- [x] `npm run typecheck`
+- [x] `npm run build`
 - [ ] Visual smoke test shell ở 360, 390, 430 và 768px.
 
 ## Tiêu chí hoàn thành
@@ -64,3 +64,11 @@ Chỉ tách component trình bày, className, CSS và accessibility attributes. 
 - Các trang sau có thể lắp ghép từ component chung mà không tạo thêm raw hex/spacing tùy ý.
 - Không có thay đổi route, SDK call hoặc hành vi nav.
 
+## Ghi nhận triển khai ngày 2026-08-17
+
+- Thêm nhóm primitive typed trong `src/components/ui/`: shell, button/icon button, card, form control, section header, accordion, shortcut tile, segmented control, badge, list row, modal và các trạng thái loading/empty/error/toast.
+- `PageHeader` dùng header token đỏ-vàng, texture trống đồng, nút quay lại 44px có accessible name; `BottomNav` giữ nguyên `hiddenRoutes`, home navigation, `openChat` và fallback hiện hữu.
+- `ComingSoon` là màn đầu tiên dùng `AppShell`, `EmptyState` và `AppButton`; các trang nghiệp vụ chưa migrate để giữ đúng ranh giới Phase 03-06.
+- Test mới dùng query theo role/label và bao phủ loading-disabled, field description/error, `aria-expanded`, segmented disabled, modal focus/Escape.
+- Kết quả local: 31/31 test đạt, typecheck đạt, Vietnamese encoding audit đạt, production build đạt, `git diff --check` đạt.
+- Visual smoke chưa thể xác minh vì phiên làm việc không có trình duyệt in-app/Chrome được kết nối. Không đánh dấu hoàn thành cho đến khi kiểm tra ở 360, 390, 430 và 768px trên browser/Simulator.

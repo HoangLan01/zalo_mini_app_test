@@ -1,0 +1,176 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import BottomNav from '@/components/BottomNav';
+import ProfilePage from '@/pages/profile';
+import SummaryPage from '@/pages/summary';
+
+const mocks = vi.hoisted(() => ({
+  authorize: vi.fn(),
+  fetchUser: vi.fn(),
+  getSetting: vi.fn(),
+  location: { pathname: '/' },
+  navigate: vi.fn(),
+  openChat: vi.fn(),
+  userState: {
+    userInfo: null as null | { id: string; name: string; avatar: string },
+    isLoading: false,
+  },
+}));
+
+vi.mock('zmp-ui', () => {
+  const BottomNavigation = ({
+    activeKey,
+    children,
+    ...props
+  }: React.HTMLAttributes<HTMLElement> & { activeKey: string }) => (
+    <nav {...props} data-active-key={activeKey}>
+      {children}
+    </nav>
+  );
+
+  BottomNavigation.Item = ({
+    activeIcon: _activeIcon,
+    icon: _icon,
+    label,
+    onClick,
+  }: {
+    activeIcon: React.ReactNode;
+    icon: React.ReactNode;
+    label: string;
+    onClick: () => void;
+  }) => <button onClick={onClick}>{label}</button>;
+
+  return {
+    BottomNavigation,
+    Box: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+      <div {...props}>{children}</div>
+    ),
+    Text: ({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => (
+      <p {...props}>{children}</p>
+    ),
+    useLocation: () => mocks.location,
+    useNavigate: () => mocks.navigate,
+  };
+});
+
+vi.mock('zmp-sdk/apis', () => ({
+  authorize: mocks.authorize,
+  getSetting: mocks.getSetting,
+  openChat: mocks.openChat,
+}));
+
+vi.mock('@/store/userStore', () => ({
+  useUserStore: () => ({
+    fetchUser: mocks.fetchUser,
+    isLoading: mocks.userState.isLoading,
+    userInfo: mocks.userState.userInfo,
+  }),
+}));
+
+describe('Phase 07 summary, profile and top-level navigation', () => {
+  beforeEach(() => {
+    mocks.location.pathname = '/';
+    mocks.userState.userInfo = null;
+    mocks.userState.isLoading = false;
+    mocks.getSetting.mockResolvedValue({ authSetting: { 'scope.userInfo': false } });
+    mocks.authorize.mockResolvedValue({ 'scope.userInfo': true });
+    mocks.fetchUser.mockResolvedValue(undefined);
+    mocks.openChat.mockResolvedValue(undefined);
+  });
+
+  it('shows four top-level actions and keeps their navigation contracts', async () => {
+    const { container } = render(<BottomNav />);
+
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Trang chủ',
+      'Tổng hợp',
+      'Hỏi đáp',
+      'Cá nhân',
+    ]);
+    expect(container.querySelector('nav')?.getAttribute('data-active-key')).toBe('/');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/summary');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cá nhân' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/profile');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hỏi đáp' }));
+    await waitFor(() => {
+      expect(mocks.openChat).toHaveBeenCalledWith({
+        type: 'oa',
+        id: import.meta.env.VITE_ZALO_OA_ID,
+        message: 'Xin chào, tôi cần hỗ trợ',
+      });
+    });
+  });
+
+  it('marks summary and profile as active only on their own routes', () => {
+    mocks.location.pathname = '/summary';
+    const summary = render(<BottomNav />);
+    expect(summary.container.querySelector('nav')?.getAttribute('data-active-key')).toBe(
+      '/summary'
+    );
+    summary.unmount();
+
+    mocks.location.pathname = '/profile';
+    const profile = render(<BottomNav />);
+    expect(profile.container.querySelector('nav')?.getAttribute('data-active-key')).toBe(
+      '/profile'
+    );
+  });
+
+  it('shows the supplied ward overview and all neighborhood figures', () => {
+    render(<SummaryPage />);
+
+    expect(screen.getByRole('heading', { name: 'Tổng quan Phường Tùng Thiện' })).toBeTruthy();
+    expect(screen.getByText('10.753')).toBeTruthy();
+    expect(screen.getByText('42.139')).toBeTruthy();
+    expect(screen.getByText('32,54 km²')).toBeTruthy();
+    const access = screen.getByText('Danh sách 12 tổ dân phố').closest('summary');
+    const details = access?.closest('details');
+    expect(details?.open).toBe(false);
+    fireEvent.click(access!);
+    expect(details?.open).toBe(true);
+
+    const table = screen.getByRole('table', {
+      name: 'Danh sách tổ dân phố Phường Tùng Thiện',
+      hidden: true,
+    });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(12);
+    expect(screen.getByText('Trung Sơn')).toBeTruthy();
+    expect(screen.getByText('Thắng Lợi')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Sơn Đồng|18\.867|66\.320|21\.57/);
+  });
+
+  it('requests profile permission only after the user activates the CTA', async () => {
+    render(<ProfilePage />);
+
+    const allowButton = await screen.findByRole('button', {
+      name: 'Cho phép truy cập thông tin cá nhân',
+    });
+    expect(mocks.authorize).not.toHaveBeenCalled();
+
+    fireEvent.click(allowButton);
+    await waitFor(() => {
+      expect(mocks.authorize).toHaveBeenCalledWith({ scopes: ['scope.userInfo'] });
+      expect(mocks.fetchUser).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('renders only existing Zalo profile fields in the granted state', () => {
+    mocks.userState.userInfo = {
+      id: 'zalo-user-123',
+      name: 'Nguyễn Văn An',
+      avatar: 'https://example.com/avatar.jpg',
+    };
+
+    render(<ProfilePage />);
+
+    expect(screen.getByRole('heading', { name: 'Nguyễn Văn An' })).toBeTruthy();
+    expect(screen.getByText('zalo-user-123')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Ảnh đại diện Zalo' })).toBeTruthy();
+    expect(screen.getByText('Chưa có hoạt động được ghi nhận.')).toBeTruthy();
+  });
+});

@@ -20,16 +20,16 @@ Giữ nguyên dữ liệu, mảng shortcut, title, route/link, modal chọn lo�
 
 ## Công việc
 
-- [ ] Lập mapping từng item hiện tại sang nhóm visual; không đổi `path`, `state` hoặc `onClick`.
-- [ ] Dùng ảnh mockup làm tham chiếu layout, không copy chữ/số liệu Sơn Đồng vào sản phẩm Tùng Thiện.
-- [ ] Giữ `getGreeting`, `getGreetingName`, `showFeedbackTypeModal` và `navigateFromHome` nguyên semantics.
-- [ ] Giữ `handleOpenChat`, OA id và fallback nguyên vẹn.
-- [ ] Giữ scroll restoration khi đi từ home sang trang con và khi bấm lại tab Trang chủ.
-- [ ] Các icon shortcut có một visual family; asset raster chỉ dùng khi là logo/ảnh minh họa phù hợp.
-- [ ] Dùng text wrapping tự nhiên cho tiếng Việt; không ép label quan trọng thành một dòng.
-- [ ] Hero và card media khai báo aspect-ratio; ảnh dưới fold lazy-load nếu phù hợp.
-- [ ] Accordion chỉ được thêm nếu việc đóng/mở không làm mất route/action và đã được test state; mặc định phải cho phép truy cập mọi action.
-- [ ] Modal phản ánh giữ nguyên lựa chọn/type và navigation state.
+- [x] Lập mapping từng item hiện tại sang nhóm visual; không đổi `path`, `state` hoặc `onClick`.
+- [x] Dùng ảnh mockup làm tham chiếu layout, không copy chữ/số liệu Sơn Đồng vào sản phẩm Tùng Thiện.
+- [x] Giữ `getGreeting`, `getGreetingName`, `showFeedbackTypeModal` và `navigateFromHome` nguyên semantics.
+- [x] Giữ `handleOpenChat`, OA id và fallback nguyên vẹn.
+- [x] Giữ scroll restoration khi đi từ home sang trang con và khi bấm lại tab Trang chủ.
+- [x] Các icon shortcut có một visual family; asset raster chỉ dùng khi là logo/ảnh minh họa phù hợp.
+- [x] Dùng text wrapping tự nhiên cho tiếng Việt; không ép label quan trọng thành một dòng.
+- [x] Hero dùng ảnh `thumbnail.png` với kích thước nội tại `2048 × 768`, `height: auto` và `object-fit: contain` để giữ đúng tỷ lệ, không crop; đây là ảnh above-the-fold nên tải eager.
+- [x] Không thêm accordion mới, vì vậy mọi action vẫn hiển thị và truy cập trực tiếp.
+- [x] Modal phản ánh giữ nguyên lựa chọn/type và navigation state.
 
 ## Không làm
 
@@ -39,14 +39,21 @@ Giữ nguyên dữ liệu, mảng shortcut, title, route/link, modal chọn lo�
 
 ## Validation
 
-- [ ] Tất cả shortcut hiện tại mở đúng route/link như baseline.
-- [ ] OA chat và modal phản ánh hoạt động như baseline.
-- [ ] Back về home khôi phục scroll đúng.
+- [x] Tất cả shortcut hiện tại mở đúng route/link như baseline (Vitest).
+- [x] OA chat, fallback web và hai lựa chọn modal phản ánh hoạt động như baseline (Vitest).
+- [x] Home khôi phục vị trí scroll đã lưu khi mount (Vitest); thao tác back/tab thực tế còn chờ Simulator.
 - [ ] Không horizontal scroll ở 360px; label dài không bị cắt mất nghĩa.
 - [ ] Bottom nav không che nội dung cuối trang.
-- [ ] `npm run test`, `npm run typecheck`, `npm run build`.
+- [x] `npm run test`, `npm run typecheck`, `npm run build`.
+
+## Kết quả triển khai 2026-08-17
+
+- Trang chủ dùng lại `AppCard`, `InteractiveCard`, `SectionHeader` và `ShortcutTile` từ Phase 02.
+- Header/hero, section, card, sheet phản ánh và trạng thái focus/pressed đã chuyển sang semantic token Civic Horizon đỏ–vàng; texture trống đồng chỉ dùng với opacity thấp.
+- Test mới tại `src/__tests__/pages/index-page.test.tsx` khóa route/state cho toàn bộ nhóm shortcut, OA chat + fallback, hai type phản ánh và scroll restoration.
+- Đã đạt: 36 test, typecheck, production build, Prettier, kiểm tra UTF-8 tiếng Việt và `git diff --check`.
+- Chưa xác minh trực quan tại 360/375/390/430/768px, Zalo Simulator hoặc thiết bị thật vì phiên làm việc không có browser backend. Hai mục responsive/BottomNav phía trên để mở cho manual QA.
 
 ## Tiêu chí hoàn thành
 
 Trang chủ đạt ngôn ngữ Civic Horizon và cấu trúc thị giác gần mockup nhưng có 100% action/data contract như trước refactor.
-

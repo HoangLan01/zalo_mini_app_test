@@ -1,7 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { Page, Box, Text, useNavigate } from 'zmp-ui';
+import { Page, useNavigate } from 'zmp-ui';
 import PageHeader from '@/components/PageHeader';
+import {
+  AppButton,
+  AppCard,
+  AppShell,
+  Badge,
+  EmptyState,
+  ErrorState,
+  InteractiveCard,
+  LoadingState,
+} from '@/components/ui';
 import { QuizTopic, useQuizStore } from '@/store/quizStore';
+
+const ChevronIcon = () => (
+  <svg className="quiz-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
+const TopicIcon = () => (
+  <svg className="quiz-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z" />
+    <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5v-16Z" />
+  </svg>
+);
 
 const QuizIndexPage: React.FC = () => {
   const navigate = useNavigate();
@@ -18,178 +41,135 @@ const QuizIndexPage: React.FC = () => {
   };
 
   return (
-    <Page className="page" style={{ backgroundColor: 'var(--surface)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title={selectedTopic ? selectedTopic.title : 'Kiến thức CĐS'} />
-
-      <div
-        className="animate-fade-in-up"
-        style={{
-          padding: '24px 20px',
-          background: 'var(--gradient-hero)',
-          color: '#fff',
-        }}
+    <Page className="quiz-page">
+      <AppShell
+        header={<PageHeader title={selectedTopic ? selectedTopic.title : 'Kiến thức CĐS'} />}
+        contentClassName="quiz-page__content"
       >
-        <Text style={{ color: '#fff', fontSize: '18px', fontWeight: 800 }}>Đánh giá năng lực số</Text>
-        <Text style={{ color: 'rgba(255,255,255,0.86)', fontSize: '13px', lineHeight: 1.5, marginTop: '8px' }}>
-          Chọn chủ đề, tham gia trắc nghiệm và theo dõi xếp hạng theo từng bộ câu hỏi.
-        </Text>
-      </div>
+        <section className="quiz-intro" aria-labelledby="quiz-intro-title">
+          <Badge tone="info">Kiến thức số</Badge>
+          <h1 id="quiz-intro-title">Đánh giá năng lực số</h1>
+          <p>Chọn chủ đề, tham gia trắc nghiệm và theo dõi xếp hạng theo từng bộ câu hỏi.</p>
+        </section>
 
-      <Box style={{ flex: 1, overflow: 'auto', padding: '16px', paddingBottom: '160px' }}>
         {selectedTopic && (
-          <button
+          <AppButton
+            variant="ghost"
+            className="quiz-back-to-topics"
             onClick={() => setSelectedTopic(null)}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--primary)',
-              fontWeight: 700,
-              padding: '0 0 12px',
-            }}
+            leadingIcon={
+              <svg className="quiz-icon" viewBox="0 0 24 24">
+                <path d="M19 12H5m6-6-6 6 6 6" />
+              </svg>
+            }
           >
-            ← Tất cả chủ đề
-          </button>
+            Tất cả chủ đề
+          </AppButton>
         )}
 
-        {isLoading && (
-          <Box style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}>
-            <Text>Đang tải...</Text>
-          </Box>
-        )}
+        {isLoading && <LoadingState label="Đang tải nội dung trắc nghiệm" rows={3} />}
+        {error && !isLoading && <ErrorState title="Không tải được nội dung" description={error} />}
 
-        {error && (
-          <div className="card-elevated" style={{ padding: '16px', color: 'var(--danger)' }}>
-            {error}
-          </div>
-        )}
-
-        {!isLoading && !selectedTopic && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {!isLoading && !error && !selectedTopic && (
+          <div className="quiz-topic-list" aria-label="Danh sách chủ đề">
             {topics.map((topic) => (
-              <button
+              <InteractiveCard
                 key={topic.id}
-                className="card-elevated"
+                title={topic.title}
+                description={topic.description}
+                icon={<TopicIcon />}
+                trailing={
+                  <span className="quiz-topic-list__trailing">
+                    <Badge>{topic._count?.sets || 0} bộ câu hỏi</Badge>
+                    <ChevronIcon />
+                  </span>
+                }
                 onClick={() => handleSelectTopic(topic)}
-                style={{
-                  border: 'none',
-                  textAlign: 'left',
-                  padding: '16px',
-                  borderRadius: 'var(--radius-lg)',
-                  background: '#fff',
-                }}
-              >
-                <Text style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>{topic.title}</Text>
-                {topic.description && (
-                  <Text style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '6px', lineHeight: 1.45 }}>
-                    {topic.description}
-                  </Text>
-                )}
-                <Text style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '10px' }}>
-                  {topic._count?.sets || 0} bộ câu hỏi
-                </Text>
-              </button>
+              />
             ))}
-            {topics.length === 0 && !error && (
-              <Text style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: '24px' }}>
-                Chưa có chủ đề nào được xuất bản.
-              </Text>
+            {topics.length === 0 && (
+              <EmptyState
+                title="Chưa có chủ đề"
+                description="Hiện chưa có chủ đề nào được xuất bản."
+              />
             )}
           </div>
         )}
 
-        {!isLoading && selectedTopic && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {!isLoading && !error && selectedTopic && (
+          <div className="quiz-set-list" aria-label={`Bộ câu hỏi thuộc ${selectedTopic.title}`}>
             {sets.map((quiz) => {
               const attempt = quiz.attempt;
               const isClosed = quiz.status === 'CLOSED';
+              const completed = Boolean(attempt && attempt.status !== 'IN_PROGRESS');
 
               return (
-                <div
+                <AppCard
                   key={quiz.id}
-                  className="card-elevated"
-                  style={{
-                    padding: '16px',
-                    borderRadius: 'var(--radius-lg)',
-                    borderLeft: `4px solid ${attempt ? 'var(--success)' : isClosed ? 'var(--text-muted)' : 'var(--primary)'}`,
-                  }}
+                  className="quiz-set-card"
+                  data-status={completed ? 'completed' : isClosed ? 'closed' : 'available'}
                 >
-                  <Text style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>{quiz.title}</Text>
+                  <div className="quiz-set-card__heading">
+                    <h2>{quiz.title}</h2>
+                    <Badge tone={completed ? 'success' : isClosed ? 'neutral' : 'primary'}>
+                      {completed ? 'Đã hoàn thành' : isClosed ? 'Đã đóng' : 'Đang mở'}
+                    </Badge>
+                  </div>
                   {quiz.description && (
-                    <Text style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: 1.5 }}>
-                      {quiz.description}
-                    </Text>
+                    <p className="quiz-set-card__description">{quiz.description}</p>
                   )}
 
-                  <div style={{ display: 'flex', gap: '16px', margin: '14px 0' }}>
-                    <Text style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      {Math.round(quiz.timeLimit / 60)} phút
-                    </Text>
-                    <Text style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      {quiz.questionCount || 0} câu
-                    </Text>
+                  <dl className="quiz-set-card__metadata">
+                    <div>
+                      <dt>Thời gian</dt>
+                      <dd>{Math.round(quiz.timeLimit / 60)} phút</dd>
+                    </div>
+                    <div>
+                      <dt>Số câu</dt>
+                      <dd>{quiz.questionCount || 0} câu</dd>
+                    </div>
                     {attempt && (
-                      <Text style={{ fontSize: '12px', color: 'var(--success)', fontWeight: 700 }}>
-                        {attempt.score}/{attempt.maxScore} điểm
-                      </Text>
+                      <div>
+                        <dt>Điểm</dt>
+                        <dd>
+                          {attempt.score}/{attempt.maxScore}
+                        </dd>
+                      </div>
                     )}
-                  </div>
+                  </dl>
 
-                  {attempt && attempt.status !== 'IN_PROGRESS' ? (
-                    <button
+                  {completed ? (
+                    <AppButton
+                      fullWidth
+                      variant="secondary"
                       onClick={() => navigate('/quiz-result', { state: { setId: quiz.id } })}
-                      style={{
-                        width: '100%',
-                        padding: '11px',
-                        background: 'var(--success-light)',
-                        color: 'var(--success)',
-                        border: '1.5px solid var(--success)',
-                        borderRadius: 'var(--radius-md)',
-                        fontWeight: 700,
-                      }}
                     >
                       Xem kết quả và xếp hạng
-                    </button>
+                    </AppButton>
                   ) : isClosed ? (
-                    <button
-                      disabled
-                      style={{
-                        width: '100%',
-                        padding: '11px',
-                        background: 'hsl(220,10%,94%)',
-                        color: 'var(--text-muted)',
-                        border: 'none',
-                        borderRadius: 'var(--radius-md)',
-                        fontWeight: 700,
-                      }}
-                    >
+                    <AppButton fullWidth disabled>
                       Đã đóng
-                    </button>
+                    </AppButton>
                   ) : (
-                    <button
+                    <AppButton
+                      fullWidth
                       onClick={() => navigate('/quiz-take', { state: { setId: quiz.id } })}
-                      className="btn-gradient ripple-container"
-                      style={{
-                        width: '100%',
-                        padding: '11px',
-                        border: 'none',
-                        borderRadius: 'var(--radius-md)',
-                        fontWeight: 700,
-                      }}
                     >
                       Bắt đầu làm bài
-                    </button>
+                    </AppButton>
                   )}
-                </div>
+                </AppCard>
               );
             })}
             {sets.length === 0 && (
-              <Text style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: '24px' }}>
-                Chủ đề này chưa có bộ câu hỏi đang mở.
-              </Text>
+              <EmptyState
+                title="Chưa có bộ câu hỏi"
+                description="Chủ đề này chưa có bộ câu hỏi đang mở."
+              />
             )}
           </div>
         )}
-      </Box>
+      </AppShell>
     </Page>
   );
 };

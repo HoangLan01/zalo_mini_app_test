@@ -1,8 +1,35 @@
 import React, { useState } from 'react';
-import { Page, Box, Text } from 'zmp-ui';
-import { useNavigate } from 'zmp-ui';
+import { Page, useNavigate } from 'zmp-ui';
 import PageHeader from '@/components/PageHeader';
+import { AppShell, Badge, EmptyState } from '@/components/ui';
 import { useHeritageStore } from '@/store/heritageStore';
+
+const SearchIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m16 16 4.5 4.5" />
+  </svg>
+);
+
+const ClearIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="m9 9 6 6M15 9l-6 6" />
+  </svg>
+);
+
+const LandmarkIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m3 9 9-5 9 5M5 10h14M6 10v7M10 10v7M14 10v7M18 10v7M4 20h16M3 17h18" />
+  </svg>
+);
+
+const LocationIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </svg>
+);
 
 const HeritageIndexPage: React.FC = () => {
   const navigate = useNavigate();
@@ -12,127 +39,84 @@ const HeritageIndexPage: React.FC = () => {
   const filteredList = heritages.filter((h) => h.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <Page className="page" style={{ backgroundColor: 'var(--surface)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title="Di tích lịch sử" />
-
-      <div
-        style={{
-          padding: '12px 16px 16px',
-          background: 'var(--gradient-hero)',
-        }}
+    <Page className="content-page">
+      <AppShell
+        header={<PageHeader title="Di tích lịch sử" />}
+        contentClassName="content-page__main"
+        contentLabel="Danh sách di tích lịch sử"
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            background: 'rgba(255,255,255,0.95)',
-            borderRadius: 'var(--radius-pill)',
-            padding: '4px 16px',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-          }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="text"
-            placeholder="Tìm kiếm di tích..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              flex: 1,
-              padding: '10px 0',
-              fontSize: '14px',
-              fontWeight: 500,
-              color: 'var(--text-primary)',
-            }}
-          />
-          {search && (
-            <div onClick={() => setSearch('')} style={{ cursor: 'pointer' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="15" y1="9" x2="9" y2="15" />
-                <line x1="9" y1="9" x2="15" y2="15" />
-              </svg>
-            </div>
+        <section className="content-filter-panel" aria-label="Tìm kiếm di tích">
+          <div className="content-search">
+            <label className="app-visually-hidden" htmlFor="heritage-search">
+              Tìm kiếm di tích
+            </label>
+            <span className="content-search__icon">
+              <SearchIcon />
+            </span>
+            <input
+              id="heritage-search"
+              type="search"
+              placeholder="Tìm kiếm di tích..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="content-search__clear"
+                onClick={() => setSearch('')}
+                aria-label="Xóa nội dung tìm kiếm"
+              >
+                <ClearIcon />
+              </button>
+            )}
+          </div>
+        </section>
+
+        <div className="content-page__body">
+          {filteredList.length > 0 ? (
+            <section className="content-card-list" aria-label="Các di tích">
+              {filteredList.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate('/heritage-detail', { state: { id: item.id } })}
+                  className="app-card app-card--media content-media-card"
+                >
+                  <span className="content-media-card__visual">
+                    <img src={item.coverImage} alt={item.name} loading="lazy" decoding="async" />
+                    <Badge className="content-media-card__badge" tone="primary">
+                      <span className="content-badge__icon">
+                        <LandmarkIcon />
+                      </span>
+                      Di tích
+                    </Badge>
+                  </span>
+
+                  <span className="content-media-card__body">
+                    <span className="content-media-card__title">{item.name}</span>
+                    <span className="content-metadata">
+                      <span className="content-metadata__icon">
+                        <LocationIcon />
+                      </span>
+                      <span className="content-metadata__text">{item.address}</span>
+                    </span>
+                    <span className="content-media-card__description content-clamp-2">
+                      {item.shortDesc}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </section>
+          ) : (
+            <EmptyState
+              title="Không tìm thấy di tích phù hợp"
+              description="Hãy thử một từ khóa khác hoặc xóa nội dung tìm kiếm."
+              illustration={<SearchIcon />}
+            />
           )}
         </div>
-      </div>
-
-      <Box style={{ flex: 1, overflow: 'auto', padding: '16px', paddingBottom: '160px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {filteredList.map((item, idx) => (
-            <div
-              key={item.id}
-              onClick={() => navigate('/heritage-detail', { state: { id: item.id } })}
-              className={`card-elevated active-scale animate-fade-in-up delay-${Math.min((idx + 1) * 100, 400)}`}
-              style={{ overflow: 'hidden', cursor: 'pointer', borderRadius: 'var(--radius-xl)' }}
-            >
-              <div style={{ position: 'relative', width: '100%', height: '180px' }}>
-                <img src={item.coverImage} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: '80px',
-                    background: 'linear-gradient(to top, rgba(0,0,0,0.6), transparent)',
-                  }}
-                />
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '12px',
-                    left: '12px',
-                  }}
-                  className="badge badge-primary"
-                >
-                  🏛️ Di tích
-                </div>
-              </div>
-
-              <div style={{ padding: '14px 16px' }}>
-                <Text style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px', letterSpacing: '-0.01em' }}>
-                  {item.name}
-                </Text>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginBottom: '8px' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <Text style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>{item.address}</Text>
-                </div>
-                <Text
-                  style={{
-                    fontSize: '13px',
-                    color: 'var(--text-muted)',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    lineHeight: '1.5',
-                  }}
-                >
-                  {item.shortDesc}
-                </Text>
-              </div>
-            </div>
-          ))}
-
-          {filteredList.length === 0 && (
-            <Box style={{ textAlign: 'center', marginTop: '40px' }}>
-              <div className="animate-float" style={{ fontSize: '48px', marginBottom: '12px', opacity: 0.4 }}>🔍</div>
-              <Text style={{ color: 'var(--text-muted)' }}>Không tìm thấy di tích phù hợp</Text>
-            </Box>
-          )}
-        </div>
-      </Box>
+      </AppShell>
     </Page>
   );
 };

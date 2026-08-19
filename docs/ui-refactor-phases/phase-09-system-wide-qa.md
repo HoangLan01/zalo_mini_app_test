@@ -10,13 +10,13 @@ Phase này chỉ sửa lỗi UI/a11y/regression do các phase trước gây ra. 
 
 ## 1. Kiểm tra diff và contract
 
-- [ ] `git status --short` và review toàn bộ diff theo phase.
-- [ ] `git diff --check`.
-- [ ] Không có diff trong `backend/`, Prisma/migration, env example hoặc deployment config.
-- [ ] Route path trong `src/app.tsx` không đổi.
-- [ ] Endpoint, request body, response mapping và store public method không đổi.
-- [ ] External URL, OA id, chat message, SDK call và permission timing không đổi.
-- [ ] Không có dữ liệu/địa danh/số liệu Sơn Đồng trong sản phẩm Tùng Thiện.
+- [x] `git status --short` và review toàn bộ diff theo phase.
+- [x] `git diff --check`.
+- [x] Không có diff trong `backend/`, Prisma/migration, env example hoặc deployment config.
+- [x] Các route baseline trong `src/app.tsx` được giữ nguyên; `/summary` và màn `/profile` mới là ngoại lệ đã được phê duyệt tại Phase 07.
+- [x] Endpoint, request body, response mapping và store public method không đổi.
+- [x] External URL, OA id, chat message, SDK call và permission timing không đổi.
+- [x] Không có dữ liệu/địa danh/số liệu Sơn Đồng trong sản phẩm Tùng Thiện.
 
 ## 2. Validation tự động
 
@@ -82,5 +82,12 @@ npm run build
 - Không có regression nghiệp vụ đã biết.
 - Không có page dùng palette xanh cũ ngoài trường hợp được ghi nhận/chấp thuận.
 - Mini App và Admin nhất quán về brand nhưng đúng density/platform riêng.
-- Các hạng mục cần thêm hệ thống như “Tổng hợp”, profile thật hoặc bottom nav 4 mục được giữ ngoài scope và lập backlog riêng nếu người dùng yêu cầu.
+- `/summary`, profile Zalo do người dùng chủ động cấp quyền và BottomNav 4 mục tuân theo phạm vi đã được phê duyệt tại Phase 07; dữ liệu tổng hợp thật và các tính năng profile mở rộng vẫn nằm ngoài scope.
 
+## Kết quả triển khai 2026-08-18
+
+- Contract/diff audit đạt: không có thay đổi trong `backend/`, Prisma/migration, env example hoặc deployment config; các endpoint, payload, external URL, OA id/message và SDK call baseline được giữ nguyên. Route `/summary`, màn `/profile` và BottomNav 4 mục được đối chiếu với ngoại lệ đã duyệt trong Phase 07.
+- Validation root đạt: `check:env-examples`, `check:vi-encoding`, `typecheck`, 54/54 test trong 11 test file và production build. Admin build đạt với `VITE_API_URL=http://localhost:3001`.
+- QA source bổ sung focus bằng bàn phím cho khối câu hỏi Admin; modal Admin có accessible title, focus ban đầu, vòng Tab, Escape để đóng và trả focus về control mở modal. Focus token được đổi từ vàng `#d4af37` (2.10:1 trên trắng) sang vàng đậm `#8f6b00` (4.92:1 trên trắng); nút quay lại trên header đỏ dùng focus ring trắng.
+- `git diff --check` đạt. Cảnh báo chunk Vite lớn hơn 500 kB vẫn là cảnh báo không chặn và tối ưu bundle nằm ngoài phạm vi UI-only.
+- Không có Browser instance kết nối trong phiên. Vì vậy ma trận Mini App 360/375/390/430/768 px, landscape, Admin 375/768/1024/1280/1440 px, text scale, permission/upload/OA/CRUD runtime, Zalo Simulator và thiết bị thật vẫn **chưa được xác minh**; không dùng kết quả build để tuyên bố các mục này đã đạt.

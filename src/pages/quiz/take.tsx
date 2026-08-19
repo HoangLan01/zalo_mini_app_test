@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Page, Box, Text, Button, useNavigate, useSnackbar, Modal } from 'zmp-ui';
+import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useLocation } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
+import { AppButton, AppCard, AppShell, Badge, LoadingState, Modal } from '@/components/ui';
 import { useQuizStore } from '@/store/quizStore';
 
 const QuizTakePage: React.FC = () => {
@@ -46,7 +47,10 @@ const QuizTakePage: React.FC = () => {
         await submitAttempt(attemptId, {
           timeTaken,
           expired: autoSubmit,
-          answers: Object.entries(answers).map(([questionId, selectedOptionId]) => ({ questionId, selectedOptionId })),
+          answers: Object.entries(answers).map(([questionId, selectedOptionId]) => ({
+            questionId,
+            selectedOptionId,
+          })),
         });
 
         if (autoSubmit) {
@@ -83,7 +87,10 @@ const QuizTakePage: React.FC = () => {
         timeLeftRef.current = remainingSeconds;
         setTimeLeft(remainingSeconds);
       } catch (error: any) {
-        openSnackbarRef.current({ text: error.message || 'Không tìm thấy bộ câu hỏi', type: 'error' });
+        openSnackbarRef.current({
+          text: error.message || 'Không tìm thấy bộ câu hỏi',
+          type: 'error',
+        });
         navigate('/quiz');
       }
     };
@@ -120,11 +127,14 @@ const QuizTakePage: React.FC = () => {
 
   if (!currentSet || !currentSet.questions?.length || !currentAttempt) {
     return (
-      <Page className="page">
-        <PageHeader title="Làm bài" />
-        <Box style={{ padding: '20px' }}>
-          <Text>Đang tải...</Text>
-        </Box>
+      <Page className="quiz-page">
+        <AppShell
+          header={<PageHeader title="Làm bài" />}
+          reserveBottomNav={false}
+          contentClassName="quiz-page__content quiz-page__content--loading"
+        >
+          <LoadingState label="Đang tải bài trắc nghiệm" rows={2} />
+        </AppShell>
       </Page>
     );
   }
@@ -142,103 +152,108 @@ const QuizTakePage: React.FC = () => {
   };
 
   return (
-    <Page className="page" style={{ backgroundColor: '#F9FAFB', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title={currentSet.title} />
-
-      <Box style={{ backgroundColor: '#FFFFFF', padding: '16px', borderBottom: '1px solid #E5E7EB', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <Text style={{ fontSize: '14px', fontWeight: 700, color: '#374151' }}>
-            Câu {currentQuestionIndex + 1}/{questions.length}
-          </Text>
-          <Text
-            style={{
-              fontSize: '14px',
-              fontWeight: 800,
-              color: timeLeft < 60 ? '#EF4444' : '#4B5563',
-              fontVariantNumeric: 'tabular-nums',
-            }}
+    <Page className="quiz-page">
+      <AppShell
+        header={<PageHeader title={currentSet.title} />}
+        reserveBottomNav={false}
+        contentClassName="quiz-take"
+        footer={
+          <footer className="quiz-take__actions">
+            <AppButton
+              variant="secondary"
+              disabled={currentQuestionIndex === 0 || isSubmitting}
+              onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
+            >
+              Quay lại
+            </AppButton>
+            <AppButton disabled={isSubmitting} onClick={handleNext}>
+              {currentQuestionIndex === questions.length - 1 ? 'Nộp bài' : 'Câu tiếp theo'}
+            </AppButton>
+          </footer>
+        }
+      >
+        <section className="quiz-progress" aria-label="Tiến độ làm bài">
+          <div className="quiz-progress__summary">
+            <Badge tone="primary">
+              Câu {currentQuestionIndex + 1}/{questions.length}
+            </Badge>
+            <span
+              className="quiz-timer"
+              data-urgent={timeLeft < 60 || undefined}
+              role="timer"
+              aria-label={`Thời gian còn lại ${formatTime(timeLeft)}`}
+            >
+              <svg className="quiz-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2M9 2h6" />
+              </svg>
+              {formatTime(timeLeft)}
+            </span>
+          </div>
+          <div
+            className="quiz-progress__track"
+            role="progressbar"
+            aria-label="Tiến độ câu hỏi"
+            aria-valuemin={1}
+            aria-valuemax={questions.length}
+            aria-valuenow={currentQuestionIndex + 1}
           >
-            {formatTime(timeLeft)}
-          </Text>
-        </div>
-        <div style={{ height: '6px', backgroundColor: '#E5E7EB', borderRadius: '3px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', backgroundColor: '#246BFD', width: `${progressPercent}%`, transition: 'width 0.3s ease' }} />
-        </div>
-      </Box>
+            <span style={{ width: `${progressPercent}%` }} />
+          </div>
+        </section>
 
-      <Box style={{ flex: 1, overflow: 'auto', padding: '20px' }}>
-        <Text style={{ fontSize: '18px', fontWeight: 800, color: '#111827', marginBottom: '24px', lineHeight: '1.5' }}>
-          {currentQuestion.content}
-        </Text>
+        <AppCard className="quiz-question-card">
+          <p className="quiz-question-card__eyebrow">Chọn một đáp án</p>
+          <h1>{currentQuestion.content}</h1>
+          <div className="quiz-option-list" role="group" aria-label="Các phương án trả lời">
+            {currentQuestion.options.map((option, index) => {
+              const isSelected = answers[currentQuestion.id] === option.id;
+              const alphabet = String.fromCharCode(65 + index);
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {currentQuestion.options.map((option, index) => {
-            const isSelected = answers[currentQuestion.id] === option.id;
-            const alphabet = String.fromCharCode(65 + index);
-
-            return (
-              <button
-                key={option.id}
-                onClick={() => setAnswers((prev) => ({ ...prev, [currentQuestion.id]: option.id }))}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  textAlign: 'left',
-                  padding: '16px',
-                  backgroundColor: isSelected ? '#EFF6FF' : '#FFFFFF',
-                  border: isSelected ? '2px solid #246BFD' : '1px solid #D1D5DB',
-                  borderRadius: '12px',
-                  gap: '12px',
-                }}
-              >
-                <span
-                  style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: isSelected ? '#246BFD' : '#F3F4F6',
-                    color: isSelected ? '#FFFFFF' : '#4B5563',
-                    fontWeight: 700,
-                    fontSize: '14px',
-                    flexShrink: 0,
-                  }}
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="quiz-option"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: option.id }))
+                  }
                 >
-                  {alphabet}
-                </span>
-                <Text style={{ fontSize: '15px', color: isSelected ? '#1E3A8A' : '#374151', flex: 1 }}>{option.content}</Text>
-              </button>
-            );
-          })}
-        </div>
-      </Box>
+                  <span className="quiz-option__marker" aria-hidden="true">
+                    {isSelected ? '✓' : alphabet}
+                  </span>
+                  <span className="quiz-option__copy">{option.content}</span>
+                  {isSelected && <span className="quiz-option__state">Đã chọn</span>}
+                </button>
+              );
+            })}
+          </div>
+        </AppCard>
 
-      <Box style={{ backgroundColor: '#FFFFFF', padding: '16px', borderTop: '1px solid #E5E7EB', display: 'flex', gap: '12px' }}>
-        <Button
-          variant="secondary"
-          disabled={currentQuestionIndex === 0}
-          onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-          style={{ flex: 1 }}
+        <Modal
+          open={showSubmitModal}
+          title="Xác nhận nộp bài"
+          onClose={() => setShowSubmitModal(false)}
+          footer={
+            <>
+              <AppButton variant="secondary" onClick={() => setShowSubmitModal(false)}>
+                Kiểm tra lại
+              </AppButton>
+              <AppButton
+                loading={isSubmitting}
+                loadingLabel="Đang nộp bài"
+                onClick={() => handleSubmit(false)}
+              >
+                Nộp ngay
+              </AppButton>
+            </>
+          }
         >
-          Quay lại
-        </Button>
-        <Button style={{ flex: 2, backgroundColor: '#246BFD' }} onClick={handleNext}>
-          {currentQuestionIndex === questions.length - 1 ? 'Nộp bài' : 'Câu tiếp theo'}
-        </Button>
-      </Box>
-
-      <Modal
-        visible={showSubmitModal}
-        title="Xác nhận nộp bài"
-        onClose={() => setShowSubmitModal(false)}
-        actions={[
-          { text: 'Kiểm tra lại', onClick: () => setShowSubmitModal(false), close: true },
-          { text: 'Nộp ngay', onClick: () => handleSubmit(false), highLight: true },
-        ]}
-        description={`Bạn đã trả lời ${Object.keys(answers).length}/${questions.length} câu hỏi. Bạn có chắc chắn muốn nộp bài?`}
-      />
+          Bạn đã trả lời {Object.keys(answers).length}/{questions.length} câu hỏi. Bạn có chắc chắn
+          muốn nộp bài?
+        </Modal>
+      </AppShell>
     </Page>
   );
 };

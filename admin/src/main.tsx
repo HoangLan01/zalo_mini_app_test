@@ -463,16 +463,16 @@ function EventDescriptionEditor({
   return (
     <div className="event-rich-editor">
       <div className="event-editor-toolbar" aria-label="Công cụ soạn thảo mô tả">
-        <button type="button" className={buttonClass(editor?.isActive('bold'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBold().run()} title="In đậm"><Bold size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('italic'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleItalic().run()} title="In nghiêng"><Italic size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('underline'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleUnderline().run()} title="Gạch chân"><UnderlineIcon size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('heading', { level: 2 }))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} title="Tiêu đề"><Heading2 size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('bulletList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBulletList().run()} title="Danh sách chấm"><List size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('orderedList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleOrderedList().run()} title="Danh sách số"><ListOrdered size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('link'))} disabled={!editor || disabled} onClick={setLink} title="Liên kết"><Link2 size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || uploading} onClick={() => fileInputRef.current?.click()} title="Chèn ảnh"><ImageIcon size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().undo()} onClick={() => editor?.chain().focus().undo().run()} title="Hoàn tác"><Undo2 size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().redo()} onClick={() => editor?.chain().focus().redo().run()} title="Làm lại"><Redo2 size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('bold'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBold().run()} title="In đậm" aria-label="In đậm"><Bold size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('italic'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleItalic().run()} title="In nghiêng" aria-label="In nghiêng"><Italic size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('underline'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleUnderline().run()} title="Gạch chân" aria-label="Gạch chân"><UnderlineIcon size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('heading', { level: 2 }))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} title="Tiêu đề" aria-label="Tiêu đề"><Heading2 size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('bulletList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBulletList().run()} title="Danh sách chấm" aria-label="Danh sách chấm"><List size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('orderedList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleOrderedList().run()} title="Danh sách số" aria-label="Danh sách số"><ListOrdered size={16} /></button>
+        <button type="button" className={buttonClass(editor?.isActive('link'))} disabled={!editor || disabled} onClick={setLink} title="Liên kết" aria-label="Liên kết"><Link2 size={16} /></button>
+        <button type="button" className="editor-tool" disabled={!editor || disabled || uploading} onClick={() => fileInputRef.current?.click()} title="Chèn ảnh" aria-label="Chèn ảnh"><ImageIcon size={16} /></button>
+        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().undo()} onClick={() => editor?.chain().focus().undo().run()} title="Hoàn tác" aria-label="Hoàn tác"><Undo2 size={16} /></button>
+        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().redo()} onClick={() => editor?.chain().focus().redo().run()} title="Làm lại" aria-label="Làm lại"><Redo2 size={16} /></button>
         <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={event => { insertImage(event.target.files); event.currentTarget.value = ''; }} />
       </div>
       <EditorContent editor={editor} />
@@ -559,7 +559,7 @@ function Login({ onLogin }: { onLogin: (user: AdminUser) => void }) {
     <main className="login-shell">
       <form className="login-card glass-card" onSubmit={submit}>
         <div className="brand-mark">
-          <img src={logo} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
+          <img src={logo} alt="Logo phường Tùng Thiện" className="brand-logo" />
         </div>
         <div>
           <p className="eyebrow">Tùng Thiện Digital Admin</p>
@@ -1229,7 +1229,7 @@ function AdminShell({
       <aside className={isMobileNavOpen ? 'sidebar mobile-open' : 'sidebar'}>
         <div className="sidebar-brand">
           <div className="brand-mark">
-            <img src={logo} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
+            <img src={logo} alt="Logo phường Tùng Thiện" className="brand-logo" />
           </div>
           <div>
             <strong>Tùng Thiện</strong>
@@ -1284,7 +1284,7 @@ function AdminShell({
             <strong>{user.displayName}</strong>
             <span>{user.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'}</span>
           </div>
-          <button className="logout-button" onClick={onLogout} title="Đăng xuất">
+          <button className="logout-button" onClick={onLogout} title="Đăng xuất" aria-label="Đăng xuất">
             <LogOut size={18} />
           </button>
         </div>
@@ -1712,10 +1712,15 @@ function SetEditorView({
       </div>
 
       {questions.map((q, qIndex) => (
-        <div key={q.id || `draft-${qIndex}`} className={`question-block ${activeQuestionIndex === qIndex ? 'active' : ''}`} onClick={() => setActiveQuestionIndex(qIndex)}>
+        <div
+          key={q.id || `draft-${qIndex}`}
+          className={`question-block ${activeQuestionIndex === qIndex ? 'active' : ''}`}
+          onClick={() => setActiveQuestionIndex(qIndex)}
+          onFocusCapture={() => setActiveQuestionIndex(qIndex)}
+        >
           <div className="question-block-header">
             <strong>Câu hỏi {qIndex + 1}</strong>
-            <button className="icon-button danger ghost" onClick={() => removeQuestion(qIndex)}><Trash2 size={18} /></button>
+            <button className="icon-button danger ghost" onClick={() => removeQuestion(qIndex)} aria-label={`Xóa câu hỏi ${qIndex + 1}`}><Trash2 size={18} /></button>
           </div>
           <textarea 
             className="question-input" 
@@ -1738,7 +1743,7 @@ function SetEditorView({
                   value={opt.content} 
                   onChange={e => updateOption(qIndex, oIndex, { content: e.target.value })} 
                 />
-                <button className="icon-button ghost muted-action" onClick={() => removeOption(qIndex, oIndex)}><X size={18} /></button>
+                <button className="icon-button ghost muted-action" onClick={() => removeOption(qIndex, oIndex)} aria-label={`Xóa đáp án ${oIndex + 1}`}><X size={18} /></button>
               </div>
             ))}
           </div>
@@ -2583,7 +2588,7 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
               {form.imageUrls.map(url => (
                 <div className={form.thumbnailUrl === url ? 'event-image selected' : 'event-image'} key={url}>
                   <img src={url} alt="Event" />
-                  <button type="button" className="image-select" onClick={() => setForm({ ...form, thumbnailUrl: url })}>
+                  <button type="button" className="image-select" onClick={() => setForm({ ...form, thumbnailUrl: url })} aria-label="Chọn ảnh làm ảnh đại diện">
                     <ImageIcon size={14} /> Thumbnail
                   </button>
                   <button type="button" className="image-remove" onClick={() => removeImage(url)} aria-label="Xóa ảnh"><X size={14} /></button>
@@ -2963,7 +2968,7 @@ function AdminManagementView({ currentUser, showMessage }: { currentUser: AdminU
               <span className={`status-badge ${account.status === 'ACTIVE' ? 'status-published' : 'status-closed'}`}>{account.status}</span>
               <small>{account.lastLoginAt ? formatDateTime(account.lastLoginAt) : 'Chưa đăng nhập'}</small>
               <div className="row-actions">
-                <button className="icon-button" title="Sửa" onClick={() => edit(account)}><Edit size={16} /></button>
+                <button className="icon-button" title="Sửa" aria-label={`Sửa tài khoản ${account.displayName}`} onClick={() => edit(account)}><Edit size={16} /></button>
                 <button className="secondary-button compact" onClick={() => resetPassword(account)}>Reset mật khẩu</button>
                 <button disabled={account.id === currentUser.id} className="secondary-button compact" onClick={() => run(() => api(`/api/admin/accounts/${account.id}/${account.status === 'ACTIVE' ? 'disable' : 'enable'}`, { method: 'POST' }), account.status === 'ACTIVE' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản')}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button>
               </div>
@@ -3199,14 +3204,88 @@ function Modal({
   children: React.ReactNode;
   className?: string;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    const getFocusableElements = () =>
+      dialog
+        ? Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+            (element) =>
+              !element.hidden &&
+              element.getAttribute('aria-hidden') !== 'true' &&
+              element.getClientRects().length > 0,
+          )
+        : [];
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      const [firstFocusable] = getFocusableElements();
+      (firstFocusable ?? dialog)?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusableElements = getFocusableElements();
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+
+      const firstFocusable = focusableElements[0];
+      const lastFocusable = focusableElements[focusableElements.length - 1];
+      if (event.shiftKey && document.activeElement === firstFocusable) {
+        event.preventDefault();
+        lastFocusable.focus();
+      } else if (!event.shiftKey && document.activeElement === lastFocusable) {
+        event.preventDefault();
+        firstFocusable.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
   const contentClassName = className ? `modal-content ${className}` : 'modal-content';
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={contentClassName}>
+      <div
+        ref={dialogRef}
+        className={contentClassName}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="modal-header">
-          <h2>{title}</h2>
-          <button className="icon-button ghost" onClick={onClose}><X size={20} /></button>
+          <h2 id={titleId}>{title}</h2>
+          <button className="icon-button ghost" onClick={onClose} aria-label="Đóng hộp thoại"><X size={20} /></button>
         </div>
         {children}
       </div>
