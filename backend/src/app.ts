@@ -26,6 +26,7 @@ import adminEventsRoutes from './routes/adminEvents.routes';
 import adminBookingRoutes from './routes/adminBooking.routes';
 import adminFeedbackRoutes from './routes/adminFeedback.routes';
 import adminAccountRoutes from './routes/adminAccount.routes';
+import articleRoutes from './routes/article.routes';
 
 const app = express();
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -114,6 +115,7 @@ app.use('/api/ratings', ratingRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/quiz', publicQuizRateLimiter, quizRoutes);
 app.use('/api/events', publicQuizRateLimiter, eventsRoutes);
+app.use('/api/articles', publicQuizRateLimiter, articleRoutes);
 app.use('/api/admin/quiz', adminQuizRateLimiter, adminQuizRoutes);
 app.use('/api/admin/events', adminQuizRateLimiter, adminEventsRoutes);
 app.use('/api/admin/bookings', adminBookingRateLimiter, adminBookingRoutes);

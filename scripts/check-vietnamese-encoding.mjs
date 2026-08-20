@@ -61,9 +61,13 @@ const expectedText = [
       'Ch\u00e0o bu\u1ed5i chi\u1ec1u,',
       'Ch\u00e0o bu\u1ed5i t\u1ed1i,',
       'D\u1ecbch v\u1ee5 c\u00f4ng',
-      'Kh\u00e1m ph\u00e1 th\u00eam',
+      'Thao t\u00e1c nhanh',
       'N\u1ec0N T\u1ea2NG PH\u1ee4C V\u1ee4 C\u00d4NG D\u00c2N S\u1ed0',
     ],
+  },
+  {
+    file: 'src/components/NewsSection.tsx',
+    values: ['Tin t\u1ee9c t\u1ed5ng h\u1ee3p', 'Ch\u01b0a c\u00f3 tin t\u1ee9c m\u1edbi'],
   },
   {
     file: 'app-config.json',

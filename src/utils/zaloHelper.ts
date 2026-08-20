@@ -1,4 +1,4 @@
-import { getAccessToken, getPhoneNumber, getUserInfo, openWebview } from 'zmp-sdk/apis';
+import { getAccessToken, getPhoneNumber, getUserInfo, openOutApp, openWebview } from 'zmp-sdk/apis';
 
 export function logDevError(message: string, error: unknown) {
   if (import.meta.env.DEV) {
@@ -24,11 +24,7 @@ export async function getZaloAccessToken(): Promise<string | null> {
       return accessToken;
     }
 
-    if (
-      accessToken &&
-      typeof accessToken === 'object' &&
-      'accessToken' in accessToken
-    ) {
+    if (accessToken && typeof accessToken === 'object' && 'accessToken' in accessToken) {
       const token = (accessToken as { accessToken?: unknown }).accessToken;
       return typeof token === 'string' ? token : null;
     }
@@ -50,16 +46,33 @@ export async function requestPhoneNumber(): Promise<string | null> {
   }
 }
 
-export function openExternalUrl(url: string) {
-  try {
-    openWebview({ url, config: { style: 'normal' } });
+const isStandardWebBrowser = () =>
+  /Chrome|Safari|Firefox|Edge/i.test(navigator.userAgent) && !/Zalo/i.test(navigator.userAgent);
 
-    const isWeb = /Chrome|Safari|Firefox|Edge/i.test(navigator.userAgent) && !/Zalo/i.test(navigator.userAgent);
-    if (isWeb) {
-      window.open(url, '_blank');
+export async function openExternalUrl(url: string): Promise<boolean> {
+  const normalizedUrl = url.trim();
+
+  if (!/^https?:\/\//i.test(normalizedUrl)) {
+    logDevError('Invalid external URL:', normalizedUrl);
+    return false;
+  }
+
+  if (isStandardWebBrowser()) {
+    return window.open(normalizedUrl, '_blank', 'noopener,noreferrer') !== null;
+  }
+
+  try {
+    await openWebview({ url: normalizedUrl, config: { style: 'normal' } });
+    return true;
+  } catch (webviewError) {
+    logDevError('Error opening Webview:', webviewError);
+
+    try {
+      await openOutApp({ url: normalizedUrl });
+      return true;
+    } catch (outAppError) {
+      logDevError('Error opening external app:', outAppError);
+      return false;
     }
-  } catch (error) {
-    logDevError('Error opening Webview:', error);
-    window.open(url, '_blank');
   }
 }

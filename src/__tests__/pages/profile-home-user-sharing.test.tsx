@@ -36,6 +36,14 @@ vi.mock('zmp-sdk/apis', () => ({
   openWebview: vi.fn(),
 }));
 
+vi.mock('@/store/newsStore', () => ({
+  useNewsStore: () => ({
+    articles: [],
+    isLoading: false,
+    fetchArticles: vi.fn(),
+  }),
+}));
+
 describe('Profile permission shares Zalo information with Home', () => {
   beforeEach(() => {
     useUserStore.setState({ userInfo: null, isLoading: false });

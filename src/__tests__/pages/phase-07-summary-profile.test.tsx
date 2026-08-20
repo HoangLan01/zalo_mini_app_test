@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BottomNav from '@/components/BottomNav';
 import ProfilePage from '@/pages/profile';
 import SummaryPage from '@/pages/summary';
+import WardIntroductionPage from '@/pages/ward-introduction';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -114,11 +115,27 @@ describe('Phase 07 summary, profile and top-level navigation', () => {
     );
     summary.unmount();
 
+    mocks.location.pathname = '/ward-introduction';
+    const introduction = render(<BottomNav />);
+    expect(introduction.container.querySelector('nav')?.getAttribute('data-active-key')).toBe(
+      '/summary'
+    );
+    introduction.unmount();
+
     mocks.location.pathname = '/profile';
     const profile = render(<BottomNav />);
     expect(profile.container.querySelector('nav')?.getAttribute('data-active-key')).toBe(
       '/profile'
     );
+  });
+
+  it('hides the top-level navigation in OA news list and detail screens', () => {
+    for (const pathname of ['/news', '/news-detail']) {
+      mocks.location.pathname = pathname;
+      const { container, unmount } = render(<BottomNav />);
+      expect(container.querySelector('nav')).toBeNull();
+      unmount();
+    }
   });
 
   it('shows the supplied ward overview and all neighborhood figures', () => {
@@ -128,6 +145,12 @@ describe('Phase 07 summary, profile and top-level navigation', () => {
     expect(screen.getByText('10.753')).toBeTruthy();
     expect(screen.getByText('42.139')).toBeTruthy();
     expect(screen.getByText('32,54 km²')).toBeTruthy();
+    const introduction = screen.getByRole('button', { name: /Giới thiệu về phường/i });
+    expect(introduction.compareDocumentPosition(screen.getByText('Danh sách 12 tổ dân phố'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    fireEvent.click(introduction);
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/ward-introduction');
     const access = screen.getByText('Danh sách 12 tổ dân phố').closest('summary');
     const details = access?.closest('details');
     expect(details?.open).toBe(false);
@@ -142,6 +165,20 @@ describe('Phase 07 summary, profile and top-level navigation', () => {
     expect(screen.getByText('Trung Sơn')).toBeTruthy();
     expect(screen.getByText('Thắng Lợi')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Sơn Đồng|18\.867|66\.320|21\.57/);
+  });
+
+  it('shows the official overview content on the ward introduction screen', () => {
+    render(<WardIntroductionPage />);
+
+    expect(screen.getByRole('heading', { name: 'Phường Tùng Thiện' })).toBeTruthy();
+    expect(screen.getByText('32,34 km²')).toBeTruthy();
+    expect(screen.getByText('42.052 người')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sự hình thành và vị trí' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Đặc điểm kinh tế' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Văn hóa và xã hội' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Xem nội dung gốc' }).getAttribute('href')).toContain(
+      'tungthien.hanoi.gov.vn'
+    );
   });
 
   it('requests profile permission only after the user activates the CTA', async () => {

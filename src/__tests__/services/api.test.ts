@@ -100,6 +100,80 @@ describe('api service', () => {
     });
   });
 
+  describe('fetchArticles', () => {
+    it('should fetch public articles without an authorization header', async () => {
+      const articles = [
+        {
+          id: 'article-1',
+          title: 'Tin mới',
+          description: 'Nội dung tóm tắt',
+          thumb: 'https://example.com/thumb.jpg',
+          share_url: 'https://zalo.me/article-1',
+          status: 1,
+          total_view: 12,
+          created_date: 1,
+          updated_date: 2,
+        },
+      ];
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: { articles, total: 1 },
+        }),
+      });
+
+      const { fetchArticles } = await import('@/services/api');
+      const result = await fetchArticles(5, 3);
+
+      expect(result).toEqual({ articles, total: 1 });
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:3001/api/articles?offset=5&limit=3');
+    });
+
+    it('should use the common API error message', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({
+          success: false,
+          error: { code: 'UPSTREAM_ERROR', message: 'Không thể tải bài viết' },
+        }),
+      });
+
+      const { fetchArticles } = await import('@/services/api');
+
+      await expect(fetchArticles()).rejects.toThrow('Không thể tải bài viết');
+    });
+  });
+
+  describe('fetchArticleDetail', () => {
+    it('should fetch an encoded public article id', async () => {
+      const article = {
+        id: 'article/01',
+        type: 'normal',
+        title: 'Tin chi tiết',
+        author: '',
+        description: '',
+        coverImage: '',
+        status: 'show',
+        body: [],
+        total_view: 0,
+        total_share: 0,
+        total_like: 0,
+        total_comment: 0,
+        share_url: '',
+      };
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: article }),
+      });
+
+      const { fetchArticleDetail } = await import('@/services/api');
+      await expect(fetchArticleDetail('article/01')).resolves.toEqual(article);
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:3001/api/articles/article%2F01');
+    });
+  });
+
   describe('uploadFeedbackImages', () => {
     it('should return empty array for empty input', async () => {
       const { uploadFeedbackImages } = await import('@/services/api');

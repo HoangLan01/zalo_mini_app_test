@@ -19,3 +19,9 @@ export const getPhoneNumber = vi.fn().mockResolvedValue({
 });
 
 export const openWebview = vi.fn();
+
+export const openOutApp = vi.fn();
+
+export const followOA = vi.fn();
+
+export const showToast = vi.fn();

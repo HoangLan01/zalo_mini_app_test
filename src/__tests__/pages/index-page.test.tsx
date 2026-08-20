@@ -5,10 +5,14 @@ import IndexPage from '@/pages/index';
 
 const mocks = vi.hoisted(() => ({
   consumeHomeScrollRestoration: vi.fn(),
+  fetchArticles: vi.fn(),
+  followOA: vi.fn(),
   navigate: vi.fn(),
   openChat: vi.fn(),
+  openExternalUrl: vi.fn(),
   restoreHomeScrollPosition: vi.fn(),
   saveHomeScrollPosition: vi.fn(),
+  showToast: vi.fn(),
 }));
 
 vi.mock('zmp-ui', () => ({
@@ -22,7 +26,9 @@ vi.mock('zmp-ui', () => ({
 }));
 
 vi.mock('zmp-sdk/apis', () => ({
+  followOA: mocks.followOA,
   openChat: mocks.openChat,
+  showToast: mocks.showToast,
 }));
 
 vi.mock('@/store/userStore', () => ({
@@ -34,19 +40,34 @@ vi.mock('@/store/userStore', () => ({
   }),
 }));
 
+vi.mock('@/store/newsStore', () => ({
+  useNewsStore: () => ({
+    articles: [],
+    isLoading: false,
+    fetchArticles: mocks.fetchArticles,
+  }),
+}));
+
 vi.mock('@/utils/homeScrollRestoration', () => ({
   consumeHomeScrollRestoration: mocks.consumeHomeScrollRestoration,
   restoreHomeScrollPosition: mocks.restoreHomeScrollPosition,
   saveHomeScrollPosition: mocks.saveHomeScrollPosition,
 }));
 
+vi.mock('@/utils/zaloHelper', () => ({
+  openExternalUrl: mocks.openExternalUrl,
+}));
+
 describe('IndexPage action contracts', () => {
   beforeEach(() => {
     mocks.consumeHomeScrollRestoration.mockReturnValue(null);
+    mocks.fetchArticles.mockResolvedValue(undefined);
+    mocks.followOA.mockResolvedValue(undefined);
     mocks.openChat.mockResolvedValue(undefined);
+    mocks.showToast.mockResolvedValue(undefined);
   });
 
-  it('keeps the existing route and navigation-state mapping', () => {
+  it('renders seven categories with only quick actions expanded by default', () => {
     render(<IndexPage />);
 
     const banner = screen.getByRole('img', { name: /Banner giới thiệu Phường Tùng Thiện/i });
@@ -54,53 +75,129 @@ describe('IndexPage action contracts', () => {
     expect(banner.getAttribute('height')).toBe('768');
     expect(banner.classList.contains('home-hero-image')).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch/i }));
+    const categoryNames = [
+      'Thao tác nhanh',
+      'Dịch vụ công',
+      'Tiện ích công dân',
+      'Truyền thông - Tri thức',
+      'Kinh tế - Việc làm',
+      'An sinh - Xã hội',
+      'Văn hóa - Du lịch',
+    ];
+    categoryNames.forEach((name, index) => {
+      expect(screen.getByRole('button', { name }).getAttribute('aria-expanded')).toBe(
+        index === 0 ? 'true' : 'false'
+      );
+    });
+
+    expect(screen.getByRole('button', { name: 'Phản ánh kiến nghị' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Đặt lịch làm việc' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nhắn OA trực tuyến' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cổng DVC Quốc gia' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dịch vụ công' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiện ích công dân' }));
+    expect(screen.getByRole('button', { name: 'Dịch vụ công' }).getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Tiện ích công dân' }).getAttribute('aria-expanded')
+    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Cổng DVC Quốc gia' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thủ tục hành chính' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác nhanh' }));
+    expect(
+      screen.getByRole('button', { name: 'Thao tác nhanh' }).getAttribute('aria-expanded')
+    ).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Đặt lịch làm việc' })).toBeNull();
+  });
+
+  it('keeps internal navigation, external DVC, and view-all contracts', () => {
+    render(<IndexPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt lịch làm việc' }));
     expect(mocks.saveHomeScrollPosition).toHaveBeenCalledTimes(1);
     expect(mocks.navigate).toHaveBeenCalledWith('/booking', undefined);
 
-    const publicServiceCases = [
-      ['Thủ tục hành chính', '/dvc'],
-      ['An sinh xã hội', '/social-security'],
-      ['Y tế', '/health'],
+    fireEvent.click(screen.getByRole('button', { name: 'Dịch vụ công' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cổng DVC Quốc gia' }));
+    expect(mocks.openExternalUrl).toHaveBeenCalledWith('https://dichvucong.gov.vn');
+    fireEvent.click(screen.getByRole('button', { name: 'iHaNoi — Phản ánh Hà Nội' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/ihanoi', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'VNeID — Định danh điện tử' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/vneid', undefined);
+
+    const statefulPaths = new Set([
+      '/dvc',
+      '/events',
+      '/health',
+      '/heritage',
+      '/quiz',
+      '/social-security',
+      '/ttdt',
+    ]);
+    const categoryCases = [
+      {
+        category: 'Tiện ích công dân',
+        services: [
+          ['Thủ tục hành chính', '/dvc'],
+          ['Tra cứu hồ sơ DVC', '/dvc'],
+          ['Chứng thực điện tử', '/dvc'],
+        ],
+      },
+      {
+        category: 'Truyền thông - Tri thức',
+        services: [
+          ['Trang thông tin điện tử', '/ttdt'],
+          ['Kiến thức CĐS (Thi trắc nghiệm)', '/quiz'],
+          ['Sự kiện & Thông báo', '/events'],
+        ],
+      },
+      {
+        category: 'Kinh tế - Việc làm',
+        services: [
+          ['Thông tin việc làm', '/services'],
+          ['Hỗ trợ doanh nghiệp & HKD', '/services'],
+        ],
+      },
+      {
+        category: 'An sinh - Xã hội',
+        services: [
+          ['Bảo trợ xã hội & Quỹ từ thiện', '/social-security'],
+          ['Y tế & Khám chữa bệnh', '/health'],
+          ['Bảo hiểm xã hội', '/social-security'],
+        ],
+      },
+      {
+        category: 'Văn hóa - Du lịch',
+        services: [
+          ['Di tích lịch sử & Di sản', '/heritage'],
+          ['Lễ hội truyền thống', '/events'],
+          ['Du lịch cộng đồng', '/heritage'],
+        ],
+      },
     ] as const;
-    publicServiceCases.forEach(([title, path]) => {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
-      expect(mocks.navigate).toHaveBeenLastCalledWith(path, { state: { title } });
+
+    categoryCases.forEach(({ category, services }) => {
+      fireEvent.click(screen.getByRole('button', { name: category }));
+      services.forEach(([title, path]) => {
+        fireEvent.click(screen.getByRole('button', { name: title }));
+        expect(mocks.navigate).toHaveBeenLastCalledWith(
+          path,
+          statefulPaths.has(path) ? { state: { title } } : undefined
+        );
+      });
     });
 
-    const educationButtons = screen.getAllByRole('button', { name: /^Giáo dục/ });
-    fireEvent.click(educationButtons[0]);
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/education', {
-      state: { title: 'Giáo dục' },
-    });
-
-    const exploreCases = [
-      ['Trang TTĐT', '/ttdt'],
-      ['Sự kiện', '/events'],
-      ['Di tích', '/heritage'],
-      ['Kiến thức CĐS', '/quiz'],
-      ['Quy hoạch', '/planning'],
-    ] as const;
-    exploreCases.forEach(([title, path]) => {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
-      expect(mocks.navigate).toHaveBeenLastCalledWith(path, { state: { title } });
-    });
-
-    fireEvent.click(educationButtons[1]);
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/education', {
-      state: { title: 'Giáo dục' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/dvc', undefined);
-    fireEvent.click(screen.getByRole('button', { name: /Tìm hiểu thêm/i }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/dvc', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/news', undefined);
   });
 
   it('keeps feedback choices and their navigation state intact', () => {
     render(<IndexPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Phản ánh/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phản ánh kiến nghị' }));
     expect(screen.getByRole('dialog', { name: 'Chọn loại phản ánh' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Phản ánh thái độ phục vụ/i }));
@@ -109,7 +206,7 @@ describe('IndexPage action contracts', () => {
     });
     expect(screen.queryByRole('dialog', { name: 'Chọn loại phản ánh' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Phản ánh/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phản ánh kiến nghị' }));
     fireEvent.click(screen.getByRole('button', { name: /Phản ánh hiện trường/i }));
     expect(mocks.navigate).toHaveBeenLastCalledWith('/feedback', {
       state: { type: 'FIELD' },
@@ -119,7 +216,7 @@ describe('IndexPage action contracts', () => {
   it('opens the configured OA chat with the existing message', async () => {
     render(<IndexPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Nhắn OA/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắn OA trực tuyến' }));
 
     await waitFor(() => {
       expect(mocks.openChat).toHaveBeenCalledWith({
@@ -137,12 +234,39 @@ describe('IndexPage action contracts', () => {
     expect(mocks.restoreHomeScrollPosition).toHaveBeenCalledWith(420);
   });
 
+  it('loads news on mount and removes the retired admin banner', () => {
+    render(<IndexPage />);
+
+    expect(mocks.fetchArticles).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: 'Tin tức tổng hợp' })).toBeTruthy();
+    expect(screen.queryByText('Hành chính hiện đại - Phục vụ người dân')).toBeNull();
+  });
+
+  it('renders the Phase 06 sections after news in the approved order', () => {
+    render(<IndexPage />);
+
+    const headings = [
+      screen.getByRole('heading', { name: 'Tin tức tổng hợp' }),
+      screen.getByRole('heading', { name: 'Báo điện tử' }),
+      screen.getByRole('heading', { name: 'Địa chỉ các cơ quan' }),
+      screen.getByRole('heading', {
+        name: 'Nhấn Quan tâm OA để nhận thông báo mới nhất từ phường',
+      }),
+    ];
+
+    headings.slice(0, -1).forEach((heading, index) => {
+      expect(heading.compareDocumentPosition(headings[index + 1])).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    });
+  });
+
   it('keeps the OA web fallback when opening chat fails', async () => {
     const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null);
     mocks.openChat.mockRejectedValueOnce(new Error('SDK unavailable'));
     render(<IndexPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Nhắn OA/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắn OA trực tuyến' }));
 
     await waitFor(() => {
       expect(windowOpen).toHaveBeenCalledWith(

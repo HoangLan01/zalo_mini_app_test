@@ -17,27 +17,23 @@ export const getOAToken = async (): Promise<string> => {
     const envToken = process.env.ZALO_OA_ACCESS_TOKEN;
     const envRefresh = process.env.ZALO_OA_REFRESH_KEY;
 
-    // 1. Đồng bộ từ .env nếu có thay đổi thủ công (Mồi lại token)
-    if (envToken && envRefresh) {
-      const isNewToken = !tokenRecord || (tokenRecord.accessToken !== envToken && envRefresh !== tokenRecord.refreshToken);
-
-      if (isNewToken) {
-        logger.info(tokenRecord ? 'Manual token override detected in .env. Updating DB...' : 'Auto-seeding OAToken from .env...');
-        tokenRecord = await prisma.oAToken.upsert({
-          where: { id: 'default' },
-          update: {
-            accessToken: envToken,
-            refreshToken: envRefresh,
-            expiresAt: new Date(Date.now() + 25 * 60 * 60 * 1000)
-          },
-          create: {
-            id: 'default',
-            accessToken: envToken,
-            refreshToken: envRefresh,
-            expiresAt: new Date(Date.now() + 25 * 60 * 60 * 1000)
-          }
-        });
-      }
+    // Seed once. Refreshed tokens in the database must not be overwritten by stale env values.
+    if (!tokenRecord && envToken && envRefresh) {
+      logger.info('Auto-seeding OAToken from .env...');
+      tokenRecord = await prisma.oAToken.upsert({
+        where: { id: 'default' },
+        update: {
+          accessToken: envToken,
+          refreshToken: envRefresh,
+          expiresAt: new Date(Date.now() + 25 * 60 * 60 * 1000),
+        },
+        create: {
+          id: 'default',
+          accessToken: envToken,
+          refreshToken: envRefresh,
+          expiresAt: new Date(Date.now() + 25 * 60 * 60 * 1000),
+        },
+      });
     }
 
     if (!tokenRecord) {
@@ -51,7 +47,7 @@ export const getOAToken = async (): Promise<string> => {
       const newToken = await refreshOAToken(tokenRecord.refreshToken);
       if (newToken) return newToken;
 
-      logger.error('Automatic refresh failed. Please check if ZALO_OA_REFRESH_KEY in .env is valid or update it manually.');
+      logger.error('Automatic refresh failed. Reauthorize the OA and seed a fresh token pair.');
     }
 
     return tokenRecord.accessToken;
@@ -75,13 +71,13 @@ export const refreshOAToken = async (refreshToken: string): Promise<string> => {
       qs.stringify({
         refresh_token: refreshToken,
         app_id: appId,
-        grant_type: 'refresh_token'
+        grant_type: 'refresh_token',
       }),
       {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          'secret_key': secretKey
-        }
+          secret_key: secretKey,
+        },
       }
     );
 
@@ -99,32 +95,37 @@ export const refreshOAToken = async (refreshToken: string): Promise<string> => {
       data: {
         accessToken: access_token,
         refreshToken: refresh_token,
-        expiresAt
-      }
+        expiresAt,
+      },
     });
 
     logger.info('OA Token refreshed successfully and saved to DB');
     return access_token;
-
   } catch (error: any) {
     const errorData = error.response?.data || error.message;
-    logger.error('Failed to refresh OA token:', typeof errorData === 'object' ? JSON.stringify(errorData) : errorData);
+    logger.error(
+      'Failed to refresh OA token:',
+      typeof errorData === 'object' ? JSON.stringify(errorData) : errorData
+    );
     return '';
   }
 };
 
 const getBaseHeaders = async () => ({
   'Content-Type': 'application/json',
-  'access_token': await getOAToken()
+  access_token: await getOAToken(),
 });
 
-export const sendMessageToUser = async (recipientZaloId: string, message: object): Promise<string | null> => {
+export const sendMessageToUser = async (
+  recipientZaloId: string,
+  message: object
+): Promise<string | null> => {
   try {
     const response = await axios.post(
       'https://openapi.zalo.me/v3.0/oa/message/cs',
       {
         recipient: { user_id: recipientZaloId },
-        message
+        message,
       },
       { headers: await getBaseHeaders() }
     );
@@ -148,7 +149,7 @@ export const getCategoryLabel = (category: FeedbackCategory): string => {
     VE_SINH: 'Vệ sinh môi trường',
     TRAT_TU: 'Trật tự đô thị',
     AN_NINH: 'An ninh – Trật tự',
-    KHAC: 'Vấn đề khác'
+    KHAC: 'Vấn đề khác',
   };
   return map[category];
 };
@@ -160,7 +161,7 @@ export const getFieldLabel = (field: BookingField): string => {
     CHUNG_THUC: 'Chứng thực',
     DAT_DAI: 'Đất đai – Xây dựng',
     XA_HOI: 'Chính sách xã hội',
-    KHAC: 'Vấn đề khác'
+    KHAC: 'Vấn đề khác',
   };
   return map[field];
 };
@@ -168,7 +169,7 @@ export const getFieldLabel = (field: BookingField): string => {
 export const getFeedbackTypeLabel = (type: string): string => {
   const map: Record<string, string> = {
     FIELD: 'Phản ánh hiện trường',
-    SERVICE_ATTITUDE: 'Phản ánh thái độ phục vụ'
+    SERVICE_ATTITUDE: 'Phản ánh thái độ phục vụ',
   };
   return map[type] || type;
 };
@@ -176,52 +177,56 @@ export const getFeedbackTypeLabel = (type: string): string => {
 export const sendFeedbackToOA = async (feedback: Feedback, user: User): Promise<string | null> => {
   const message = {
     attachment: {
-      type: "template",
+      type: 'template',
       payload: {
-        template_type: "list",
+        template_type: 'list',
         elements: [
           {
-            title: "🚨 PHẢN ÁNH MỚI",
-            subtitle: "Mã: " + feedback.code,
-            image_url: feedback.imageUrls[0] || ""
+            title: '🚨 PHẢN ÁNH MỚI',
+            subtitle: 'Mã: ' + feedback.code,
+            image_url: feedback.imageUrls[0] || '',
           },
           {
-            title: "👤 Người gửi: " + user.displayName,
-            subtitle: "Danh mục: " + getCategoryLabel(feedback.category)
+            title: '👤 Người gửi: ' + user.displayName,
+            subtitle: 'Danh mục: ' + getCategoryLabel(feedback.category),
           },
           {
-            title: "📝 Nội dung:",
-            subtitle: feedback.title + " – " + feedback.description.substring(0, 100) + "..."
+            title: '📝 Nội dung:',
+            subtitle: feedback.title + ' – ' + feedback.description.substring(0, 100) + '...',
           },
           {
-            title: "📍 Địa điểm:",
-            subtitle: feedback.address || "Tọa độ: " + feedback.latitude + ", " + feedback.longitude
-          }
+            title: '📍 Địa điểm:',
+            subtitle:
+              feedback.address || 'Tọa độ: ' + feedback.latitude + ', ' + feedback.longitude,
+          },
         ],
         buttons: [
           {
-            title: "✅ ĐANG XỬ LÝ",
-            type: "oa.query.show",
-            payload: "FEEDBACK_PROCESSING " + feedback.id
+            title: '✅ ĐANG XỬ LÝ',
+            type: 'oa.query.show',
+            payload: 'FEEDBACK_PROCESSING ' + feedback.id,
           },
           {
-            title: "✔️ ĐÃ GIẢI QUYẾT",
-            type: "oa.query.show",
-            payload: "FEEDBACK_RESOLVED " + feedback.id
-          }
-        ]
-      }
-    }
+            title: '✔️ ĐÃ GIẢI QUYẾT',
+            type: 'oa.query.show',
+            payload: 'FEEDBACK_RESOLVED ' + feedback.id,
+          },
+        ],
+      },
+    },
   };
 
   if (!user.zaloId) return null;
   return sendMessageToUser(user.zaloId, message);
 };
 
-export const sendFeedbackAdminAlert = async (feedback: Feedback, user: User): Promise<string | null> => {
+export const sendFeedbackAdminAlert = async (
+  feedback: Feedback,
+  user: User
+): Promise<string | null> => {
   const adminIds = (process.env.ZALO_FEEDBACK_ADMIN_USER_IDS || '')
     .split(',')
-    .map(id => id.trim())
+    .map((id) => id.trim())
     .filter(Boolean);
 
   if (adminIds.length === 0) {
@@ -229,12 +234,12 @@ export const sendFeedbackAdminAlert = async (feedback: Feedback, user: User): Pr
     return null;
   }
 
-  const serviceInfo = feedback.type === 'SERVICE_ATTITUDE'
-    ? `Đơn vị: ${feedback.serviceUnit || 'Không có'}\nMức độ hài lòng: ${feedback.satisfactionScore || 0}/5 sao`
-    : `Danh mục: ${getCategoryLabel(feedback.category)}\nĐịa điểm: ${feedback.address || (feedback.latitude != null && feedback.longitude != null ? `${feedback.latitude}, ${feedback.longitude}` : 'Không có')}`;
+  const serviceInfo =
+    feedback.type === 'SERVICE_ATTITUDE'
+      ? `Đơn vị: ${feedback.serviceUnit || 'Không có'}\nMức độ hài lòng: ${feedback.satisfactionScore || 0}/5 sao`
+      : `Danh mục: ${getCategoryLabel(feedback.category)}\nĐịa điểm: ${feedback.address || (feedback.latitude != null && feedback.longitude != null ? `${feedback.latitude}, ${feedback.longitude}` : 'Không có')}`;
 
-  const textContent =
-    `PHẢN ÁNH/KIẾN NGHỊ MỚI
+  const textContent = `PHẢN ÁNH/KIẾN NGHỊ MỚI
 Mã: ${feedback.code}
 Loại: ${getFeedbackTypeLabel(feedback.type)}
 Người gửi: ${user.displayName}
@@ -245,11 +250,14 @@ Nội dung: ${feedback.description}
 
 Vui lòng mở trang admin để xử lý.`;
 
-  const messageIds = await Promise.all(adminIds.map(async adminId => {
-    const messageId = await sendMessageToUser(adminId, { text: textContent });
-    if (!messageId) logger.warn('Failed to send feedback admin alert', { adminId, feedbackId: feedback.id });
-    return messageId;
-  }));
+  const messageIds = await Promise.all(
+    adminIds.map(async (adminId) => {
+      const messageId = await sendMessageToUser(adminId, { text: textContent });
+      if (!messageId)
+        logger.warn('Failed to send feedback admin alert', { adminId, feedbackId: feedback.id });
+      return messageId;
+    })
+  );
 
   return messageIds.find(Boolean) || null;
 };
@@ -257,8 +265,7 @@ Vui lòng mở trang admin để xử lý.`;
 export const sendBookingToOA = async (booking: Booking, user: User): Promise<string | null> => {
   const prefDate = booking.preferredDate.toISOString().split('T')[0].split('-').reverse().join('/');
 
-  const textContent =
-    `📅 YÊU CẦU ĐẶT LỊCH MỚI
+  const textContent = `📅 YÊU CẦU ĐẶT LỊCH MỚI
 Mã: ${booking.code}
 👤 Người đặt: ${user.displayName}
 🗂️ Lĩnh vực: ${getFieldLabel(booking.field)}
@@ -281,10 +288,13 @@ DOI_LICH [ngày] [giờ] [ghi chú]`;
   return sendMessageToUser(user.zaloId, { text: textContent });
 };
 
-export const sendBookingAdminAlert = async (booking: BookingAdminAlert, user: User): Promise<string | null> => {
+export const sendBookingAdminAlert = async (
+  booking: BookingAdminAlert,
+  user: User
+): Promise<string | null> => {
   const adminIds = (process.env.ZALO_BOOKING_ADMIN_USER_IDS || '')
     .split(',')
-    .map(id => id.trim())
+    .map((id) => id.trim())
     .filter(Boolean);
 
   if (adminIds.length === 0) {
@@ -293,8 +303,7 @@ export const sendBookingAdminAlert = async (booking: BookingAdminAlert, user: Us
   }
 
   const prefDate = booking.preferredDate.toISOString().split('T')[0].split('-').reverse().join('/');
-  const textContent =
-    `📅 YÊU CẦU ĐẶT LỊCH MỚI
+  const textContent = `📅 YÊU CẦU ĐẶT LỊCH MỚI
 Mã: ${booking.code}
 👤 Người đặt: ${booking.contactName || user.displayName}
 ☎️ SĐT: ${booking.contactPhone || 'Không có'}
@@ -308,11 +317,14 @@ XAC_NHAN [ngày] [giờ]
 TU_CHOI [lý do]
 DOI_LICH [ngày] [giờ] [ghi chú]`;
 
-  const messageIds = await Promise.all(adminIds.map(async adminId => {
-    const messageId = await sendMessageToUser(adminId, { text: textContent });
-    if (!messageId) logger.warn('Failed to send booking admin alert', { adminId, bookingId: booking.id });
-    return messageId;
-  }));
+  const messageIds = await Promise.all(
+    adminIds.map(async (adminId) => {
+      const messageId = await sendMessageToUser(adminId, { text: textContent });
+      if (!messageId)
+        logger.warn('Failed to send booking admin alert', { adminId, bookingId: booking.id });
+      return messageId;
+    })
+  );
 
   return messageIds.find(Boolean) || null;
 };
@@ -324,8 +336,7 @@ export const sendLowRatingAlert = async (rating: Rating, user: User): Promise<vo
     return;
   }
 
-  const textContent =
-    `⚠️ ĐÁNH GIÁ THẤP
+  const textContent = `⚠️ ĐÁNH GIÁ THẤP
 Mức độ hài lòng: ${rating.averageScore}/5 ⭐
 Thủ tục: ${rating.procedure}
 Nhận xét: ${rating.comment || 'Không có'}`;

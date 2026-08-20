@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'zmp-ui';
 import PageHeader from '@/components/PageHeader';
 import { AppCard, AppShell } from '@/components/ui';
 
@@ -16,6 +17,13 @@ const NeighborhoodIcon = () => (
     <rect x="14" y="4" width="6" height="6" rx="1" />
     <rect x="4" y="14" width="6" height="6" rx="1" />
     <rect x="14" y="14" width="6" height="6" rx="1" />
+  </svg>
+);
+
+const WardIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 10h16L12 4 4 10Z" />
+    <path d="M6 11v7M10 11v7M14 11v7M18 11v7M4 20h16" />
   </svg>
 );
 
@@ -47,73 +55,96 @@ const neighborhoods = [
   { name: 'Thắng Lợi', households: '859', population: '3.412' },
 ];
 
-const SummaryPage: React.FC = () => (
-  <AppShell
-    className="summary-page"
-    header={<PageHeader title="Tổng hợp" subtitle="Phường Tùng Thiện" />}
-    contentClassName="summary-page__content"
-  >
-    <AppCard className="summary-overview" variant="metric">
-      <div className="summary-overview__heading">
-        <span className="summary-overview__icon">
-          <SummaryIcon />
-        </span>
-        <div>
-          <h1>Tổng quan Phường Tùng Thiện</h1>
-          <p>Thông tin dân cư và diện tích địa bàn</p>
-        </div>
-      </div>
+const SummaryPage: React.FC = () => {
+  const navigate = useNavigate();
 
-      <dl className="summary-metrics" aria-label="Số liệu tổng quan Phường Tùng Thiện">
-        {metrics.map(({ label, value }) => (
-          <div className="summary-metric" key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
+  return (
+    <AppShell
+      className="summary-page"
+      header={<PageHeader title="Tổng hợp" subtitle="Phường Tùng Thiện" />}
+      contentClassName="summary-page__content"
+    >
+      <AppCard className="summary-overview" variant="metric">
+        <div className="summary-overview__heading">
+          <span className="summary-overview__icon">
+            <SummaryIcon />
+          </span>
+          <div>
+            <h1>Tổng quan Phường Tùng Thiện</h1>
+            <p>Thông tin dân cư và diện tích địa bàn</p>
           </div>
-        ))}
-      </dl>
-    </AppCard>
-
-    <section className="summary-detail" aria-labelledby="summary-detail-title">
-      <h2 id="summary-detail-title">Thông tin chi tiết</h2>
-
-      <details className="summary-neighborhoods app-card">
-        <summary className="summary-neighborhoods__access">
-          <span className="summary-neighborhoods__icon">
-            <NeighborhoodIcon />
-          </span>
-          <span className="summary-neighborhoods__copy">
-            <strong>Tổ dân phố</strong>
-            <span>Danh sách 12 tổ dân phố</span>
-          </span>
-          <span className="summary-neighborhoods__chevron">
-            <ChevronIcon />
-          </span>
-        </summary>
-
-        <div className="summary-neighborhoods__table-wrap">
-          <table aria-label="Danh sách tổ dân phố Phường Tùng Thiện">
-            <thead>
-              <tr>
-                <th scope="col">Tổ dân phố</th>
-                <th scope="col">Số hộ</th>
-                <th scope="col">Số nhân khẩu</th>
-              </tr>
-            </thead>
-            <tbody>
-              {neighborhoods.map(({ name, households, population }) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td>{households}</td>
-                  <td>{population}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
-      </details>
-    </section>
-  </AppShell>
-);
+
+        <dl className="summary-metrics" aria-label="Số liệu tổng quan Phường Tùng Thiện">
+          {metrics.map(({ label, value }) => (
+            <div className="summary-metric" key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </AppCard>
+
+      <section className="summary-detail" aria-labelledby="summary-detail-title">
+        <h2 id="summary-detail-title">Thông tin chi tiết</h2>
+
+        <div className="summary-detail__items">
+          <button
+            type="button"
+            className="summary-introduction summary-neighborhoods__access app-card"
+            onClick={() => navigate('/ward-introduction')}
+          >
+            <span className="summary-neighborhoods__icon">
+              <WardIcon />
+            </span>
+            <span className="summary-neighborhoods__copy">
+              <strong>Giới thiệu về phường</strong>
+              <span>Tổng quan về Phường Tùng Thiện</span>
+            </span>
+            <span className="summary-neighborhoods__chevron">
+              <ChevronIcon />
+            </span>
+          </button>
+
+          <details className="summary-neighborhoods app-card">
+            <summary className="summary-neighborhoods__access">
+              <span className="summary-neighborhoods__icon">
+                <NeighborhoodIcon />
+              </span>
+              <span className="summary-neighborhoods__copy">
+                <strong>Tổ dân phố</strong>
+                <span>Danh sách 12 tổ dân phố</span>
+              </span>
+              <span className="summary-neighborhoods__chevron">
+                <ChevronIcon />
+              </span>
+            </summary>
+
+            <div className="summary-neighborhoods__table-wrap">
+              <table aria-label="Danh sách tổ dân phố Phường Tùng Thiện">
+                <thead>
+                  <tr>
+                    <th scope="col">Tổ dân phố</th>
+                    <th scope="col">Số hộ</th>
+                    <th scope="col">Số nhân khẩu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {neighborhoods.map(({ name, households, population }) => (
+                    <tr key={name}>
+                      <th scope="row">{name}</th>
+                      <td>{households}</td>
+                      <td>{population}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+    </AppShell>
+  );
+};
 
 export default SummaryPage;

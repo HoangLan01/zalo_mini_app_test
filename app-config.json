@@ -21,6 +21,8 @@
     "/rating",
     "/events",
     "/events-detail",
+    "/news-detail",
+    "/news",
     "/education",
     "/planning",
     "/services",

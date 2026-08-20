@@ -24,6 +24,9 @@ import EventsIndexPage from '@/pages/events/index';
 import EventsDetailPage from '@/pages/events/detail';
 import SummaryPage from '@/pages/summary';
 import ProfilePage from '@/pages/profile';
+import NewsDetailPage from '@/pages/news/detail';
+import NewsIndexPage from '@/pages/news';
+import WardIntroductionPage from '@/pages/ward-introduction';
 
 const MyApp: React.FC = () => {
   return (
@@ -43,12 +46,15 @@ const MyApp: React.FC = () => {
             <Route path="/rating" element={<ReviewPage />} />
             <Route path="/events" element={<EventsIndexPage />} />
             <Route path="/events-detail" element={<EventsDetailPage />} />
+            <Route path="/news-detail" element={<NewsDetailPage />} />
+            <Route path="/news" element={<NewsIndexPage />} />
             <Route path="/education" element={<ComingSoon title="Giáo dục" />} />
             <Route path="/planning" element={<ComingSoon title="Quy hoạch" />} />
             <Route path="/services" element={<ComingSoon title="Dịch vụ đời sống" />} />
             <Route path="/social-security" element={<ComingSoon title="An sinh xã hội" />} />
             <Route path="/health" element={<ComingSoon title="Y tế" />} />
             <Route path="/summary" element={<SummaryPage />} />
+            <Route path="/ward-introduction" element={<WardIntroductionPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
             <Route path="/quiz" element={<QuizIndexPage />} />

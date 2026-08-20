@@ -1,16 +1,20 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { Page, Text, useNavigate } from 'zmp-ui';
 import { openChat } from 'zmp-sdk/apis';
 
 import wardLogo from '../../../images/anh_logo.jpg';
 import homeBanner from '../../../images/new_images/thumbnail1.png';
-import { AppCard, InteractiveCard, SectionHeader, ShortcutTile } from '@/components/ui';
+import { HomeResourceSections } from '@/components/HomeResourceSections';
+import { NewsSection } from '@/components/NewsSection';
+import { AccordionGroup, AppCard, ListRow } from '@/components/ui';
+import { useNewsStore } from '@/store/newsStore';
 import { useUserStore } from '@/store/userStore';
 import {
   consumeHomeScrollRestoration,
   restoreHomeScrollPosition,
   saveHomeScrollPosition,
 } from '@/utils/homeScrollRestoration';
+import { openExternalUrl } from '@/utils/zaloHelper';
 
 type IconName =
   | 'home'
@@ -177,10 +181,219 @@ const getGreeting = () => {
 
 const getGreetingName = (name?: string) => name || 'Công dân Tùng Thiện';
 
+export interface SubService {
+  id: string;
+  title: string;
+  description?: string;
+  iconName: IconName;
+  path?: string;
+  externalUrl?: string;
+  actionType?: 'FEEDBACK_MODAL' | 'ZALO_OA_CHAT';
+}
+
+export interface ServiceCategory {
+  id: string;
+  title: string;
+  iconName: IconName;
+  tone: 'blue' | 'red' | 'green' | 'yellow' | 'purple' | 'pink' | 'orange';
+  services: SubService[];
+}
+
+const serviceCategories: ServiceCategory[] = [
+  {
+    id: 'quick-actions',
+    title: 'Thao tác nhanh',
+    iconName: 'spark',
+    tone: 'blue',
+    services: [
+      {
+        id: 'feedback',
+        title: 'Phản ánh kiến nghị',
+        iconName: 'megaphone',
+        actionType: 'FEEDBACK_MODAL',
+      },
+      {
+        id: 'booking',
+        title: 'Đặt lịch làm việc',
+        iconName: 'calendar',
+        path: '/booking',
+      },
+      {
+        id: 'oa-chat',
+        title: 'Nhắn OA trực tuyến',
+        iconName: 'chat',
+        actionType: 'ZALO_OA_CHAT',
+      },
+    ],
+  },
+  {
+    id: 'dvc',
+    title: 'Dịch vụ công',
+    iconName: 'landmark',
+    tone: 'red',
+    services: [
+      {
+        id: 'national-public-service',
+        title: 'Cổng DVC Quốc gia',
+        iconName: 'globe',
+        externalUrl: 'https://dichvucong.gov.vn',
+      },
+      {
+        id: 'ihanoi',
+        title: 'iHaNoi — Phản ánh Hà Nội',
+        iconName: 'megaphone',
+        path: '/ihanoi',
+      },
+      {
+        id: 'vneid',
+        title: 'VNeID — Định danh điện tử',
+        iconName: 'badge',
+        path: '/vneid',
+      },
+    ],
+  },
+  {
+    id: 'citizen-services',
+    title: 'Tiện ích công dân',
+    iconName: 'badge',
+    tone: 'green',
+    services: [
+      {
+        id: 'administrative-procedures',
+        title: 'Thủ tục hành chính',
+        iconName: 'file',
+        path: '/dvc',
+      },
+      {
+        id: 'public-service-lookup',
+        title: 'Tra cứu hồ sơ DVC',
+        iconName: 'file',
+        path: '/dvc',
+      },
+      {
+        id: 'electronic-certification',
+        title: 'Chứng thực điện tử',
+        iconName: 'badge',
+        path: '/dvc',
+      },
+    ],
+  },
+  {
+    id: 'media-knowledge',
+    title: 'Truyền thông - Tri thức',
+    iconName: 'globe',
+    tone: 'yellow',
+    services: [
+      {
+        id: 'information-portal',
+        title: 'Trang thông tin điện tử',
+        iconName: 'globe',
+        path: '/ttdt',
+      },
+      {
+        id: 'digital-transformation-quiz',
+        title: 'Kiến thức CĐS (Thi trắc nghiệm)',
+        iconName: 'bulb',
+        path: '/quiz',
+      },
+      {
+        id: 'events-notices',
+        title: 'Sự kiện & Thông báo',
+        iconName: 'spark',
+        path: '/events',
+      },
+    ],
+  },
+  {
+    id: 'economy-jobs',
+    title: 'Kinh tế - Việc làm',
+    iconName: 'file',
+    tone: 'purple',
+    services: [
+      {
+        id: 'job-information',
+        title: 'Thông tin việc làm',
+        iconName: 'file',
+        path: '/services',
+      },
+      {
+        id: 'business-support',
+        title: 'Hỗ trợ doanh nghiệp & HKD',
+        iconName: 'badge',
+        path: '/services',
+      },
+    ],
+  },
+  {
+    id: 'social-security',
+    title: 'An sinh - Xã hội',
+    iconName: 'heart',
+    tone: 'pink',
+    services: [
+      {
+        id: 'social-assistance',
+        title: 'Bảo trợ xã hội & Quỹ từ thiện',
+        iconName: 'heart',
+        path: '/social-security',
+      },
+      {
+        id: 'healthcare',
+        title: 'Y tế & Khám chữa bệnh',
+        iconName: 'medical',
+        path: '/health',
+      },
+      {
+        id: 'social-insurance',
+        title: 'Bảo hiểm xã hội',
+        iconName: 'badge',
+        path: '/social-security',
+      },
+    ],
+  },
+  {
+    id: 'culture-tourism',
+    title: 'Văn hóa - Du lịch',
+    iconName: 'landmark',
+    tone: 'orange',
+    services: [
+      {
+        id: 'historical-heritage',
+        title: 'Di tích lịch sử & Di sản',
+        iconName: 'landmark',
+        path: '/heritage',
+      },
+      {
+        id: 'traditional-festivals',
+        title: 'Lễ hội truyền thống',
+        iconName: 'spark',
+        path: '/events',
+      },
+      {
+        id: 'community-tourism',
+        title: 'Du lịch cộng đồng',
+        iconName: 'map',
+        path: '/heritage',
+      },
+    ],
+  },
+];
+
+const routesWithTitleState = new Set([
+  '/dvc',
+  '/events',
+  '/health',
+  '/heritage',
+  '/quiz',
+  '/social-security',
+  '/ttdt',
+]);
+
 const IndexPage: React.FC = () => {
   const navigate = useNavigate();
   const { userInfo } = useUserStore();
+  const { articles, isLoading, fetchArticles } = useNewsStore();
   const [showFeedbackTypeModal, setShowFeedbackTypeModal] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<string[]>(['quick-actions']);
   const citizenName = getGreetingName(userInfo?.name);
   const shouldAnimateName = citizenName.length > 18;
 
@@ -190,6 +403,10 @@ const IndexPage: React.FC = () => {
       restoreHomeScrollPosition(scrollTop);
     }
   }, []);
+
+  useEffect(() => {
+    void fetchArticles();
+  }, [fetchArticles]);
 
   const navigateFromHome = (path: string, state?: Record<string, unknown>) => {
     saveHomeScrollPosition();
@@ -214,75 +431,37 @@ const IndexPage: React.FC = () => {
     }
   };
 
-  const quickActions = [
-    {
-      title: 'Phản ánh',
-      subtitle: 'Kiến nghị',
-      icon: 'megaphone' as IconName,
-      tone: 'blue',
-      onClick: () => setShowFeedbackTypeModal(true),
-    },
-    {
-      title: 'Đặt lịch',
-      subtitle: 'Làm việc',
-      icon: 'calendar' as IconName,
-      tone: 'warm',
-      onClick: () => navigateFromHome('/booking'),
-    },
-    {
-      title: 'Nhắn OA',
-      subtitle: 'Trực tuyến',
-      icon: 'chat' as IconName,
-      tone: 'mint',
-      onClick: handleOpenChat,
-    },
-  ];
+  const handleToggleAccordion = (categoryId: string) => {
+    setExpandedIds((current) =>
+      current.includes(categoryId)
+        ? current.filter((id) => id !== categoryId)
+        : [...current, categoryId]
+    );
+  };
 
-  const publicServices = [
-    {
-      title: 'Thủ tục hành chính',
-      description: 'Cấp giấy tờ, chứng thực',
-      icon: 'file' as IconName,
-      tone: 'indigo',
-      path: '/dvc',
-    },
-    {
-      title: 'An sinh xã hội',
-      description: 'Hỗ trợ, bảo trợ xã hội',
-      icon: 'heart' as IconName,
-      tone: 'coral',
-      path: '/social-security',
-    },
-    {
-      title: 'Y tế',
-      description: 'Khám bệnh, tiêm chủng',
-      icon: 'medical' as IconName,
-      tone: 'green',
-      path: '/health',
-    },
-    {
-      title: 'Giáo dục',
-      description: 'Trường học, khuyến học',
-      icon: 'education' as IconName,
-      tone: 'amber',
-      path: '/education',
-    },
-  ];
+  const handleServiceClick = (service: SubService) => {
+    if (service.actionType === 'FEEDBACK_MODAL') {
+      setShowFeedbackTypeModal(true);
+      return;
+    }
 
-  const exploreItems = [
-    { title: 'Trang TTĐT', icon: 'globe' as IconName, tone: 'violet', path: '/ttdt' },
-    { title: 'Sự kiện', icon: 'spark' as IconName, tone: 'orange', path: '/events' },
-    { title: 'Di tích', icon: 'landmark' as IconName, tone: 'emerald', path: '/heritage' },
-    {
-      title: 'Kiến thức CĐS',
-      icon: 'bulb' as IconName,
-      tone: 'yellow',
-      path: '/quiz',
-      isNew: true,
-    },
-    { title: 'Giáo dục', icon: 'education' as IconName, tone: 'pink', path: '/education' },
-    { title: 'Quy hoạch', icon: 'map' as IconName, tone: 'teal', path: '/planning' },
-  ];
+    if (service.actionType === 'ZALO_OA_CHAT') {
+      void handleOpenChat();
+      return;
+    }
+
+    if (service.externalUrl) {
+      openExternalUrl(service.externalUrl);
+      return;
+    }
+
+    if (service.path) {
+      navigateFromHome(
+        service.path,
+        routesWithTitleState.has(service.path) ? { title: service.title } : undefined
+      );
+    }
+  };
 
   return (
     <Page className="home-page">
@@ -345,93 +524,63 @@ const IndexPage: React.FC = () => {
           </div>
         </AppCard>
 
-        <section className="home-section home-section-quick" aria-label="Chức năng nhanh">
-          <SectionHeader title="Thao tác nhanh" />
-          <div className="quick-actions">
-            {quickActions.map((action) => (
-              <ShortcutTile
-                key={action.title}
-                className={`quick-action-card quick-action-card-${action.tone}`}
-                label={action.title}
-                description={action.subtitle}
-                icon={<Icon name={action.icon} size={20} />}
-                onClick={action.onClick}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section
-          className="home-section home-section-services"
-          aria-labelledby="public-services-title"
-        >
-          <SectionHeader
-            id="public-services-title"
-            title="Dịch vụ công"
-            action={
-              <button
-                type="button"
-                className="home-section-link"
-                onClick={() => navigateFromHome('/dvc')}
-              >
-                Tất cả
-              </button>
-            }
-          />
-          <div className="public-service-grid">
-            {publicServices.map((service) => (
-              <InteractiveCard
-                key={service.title}
-                className="public-service-card"
-                title={service.title}
-                description={service.description}
-                icon={<Icon name={service.icon} size={20} />}
-                trailing={<Icon name="arrow" size={18} />}
-                onClick={() => navigateFromHome(service.path, { title: service.title })}
-                data-tone={service.tone}
-              />
-            ))}
-          </div>
-        </section>
-
-        <AppCard className="admin-banner" variant="media" aria-label="Hành chính hiện đại">
-          <div className="admin-banner-art" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-          <Text className="admin-banner-title">Hành chính hiện đại - Phục vụ người dân</Text>
-          <Text className="admin-banner-copy">Minh bạch - Nhanh chóng - Tiện lợi</Text>
-          <button
-            className="admin-banner-button"
-            type="button"
-            onClick={() => navigateFromHome('/dvc')}
-          >
-            <span>Tìm hiểu thêm</span>
-            <Icon name="arrow" size={18} />
-          </button>
-        </AppCard>
-
-        <section className="home-section home-section-explore" aria-labelledby="explore-title">
-          <SectionHeader id="explore-title" title="Khám phá thêm" />
-          <div className="explore-grid">
-            {exploreItems.map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                className="explore-item"
-                onClick={() => navigateFromHome(item.path, { title: item.title })}
-              >
-                <span className={`explore-icon explore-icon-${item.tone}`}>
-                  <Icon name={item.icon} size={20} />
+        <section className="home-accordion-section" aria-label="Danh mục dịch vụ">
+          <AccordionGroup
+            label="Danh sách dịch vụ công ích"
+            expandedIds={expandedIds}
+            onToggle={handleToggleAccordion}
+            items={serviceCategories.map((category) => ({
+              id: category.id,
+              title: category.title,
+              icon: (
+                <span className={`category-icon-badge category-badge-${category.tone}`}>
+                  <Icon name={category.iconName} size={18} />
                 </span>
-                <span className="explore-title">{item.title}</span>
-                {item.isNew && <span className="explore-new">Mới</span>}
-              </button>
-            ))}
-          </div>
+              ),
+              content: (
+                <div className="accordion-service-list">
+                  {category.services.map((service) => (
+                    <ListRow
+                      key={service.id}
+                      title={service.title}
+                      description={service.description}
+                      leading={
+                        <span className="service-row-icon">
+                          <Icon name={service.iconName} size={18} />
+                        </span>
+                      }
+                      trailing={
+                        <svg
+                          className="service-row-arrow"
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path d="m9 18 6-6-6-6" />
+                        </svg>
+                      }
+                      onClick={() => handleServiceClick(service)}
+                    />
+                  ))}
+                </div>
+              ),
+            }))}
+          />
         </section>
+
+        <NewsSection
+          articles={articles}
+          isLoading={isLoading}
+          onOpenArticle={(article) =>
+            navigateFromHome(`/news-detail?id=${encodeURIComponent(article.id)}`)
+          }
+          onViewAll={() => navigateFromHome('/news')}
+        />
+
+        <HomeResourceSections oaId={import.meta.env.VITE_ZALO_OA_ID} oaLogoSrc={wardLogo} />
 
         <footer className="security-footer">
           <Icon name="lock" size={17} />

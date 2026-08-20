@@ -17,7 +17,10 @@ vi.mock('zmp-sdk/apis', () => ({
     },
   }),
   getPhoneNumber: vi.fn().mockResolvedValue({ token: 'mock-phone-token' }),
+  followOA: vi.fn().mockResolvedValue(undefined),
+  openOutApp: vi.fn().mockResolvedValue(undefined),
   openWebview: vi.fn(),
+  showToast: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Mock zmp-ui components

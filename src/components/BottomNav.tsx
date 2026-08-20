@@ -75,11 +75,19 @@ const BottomNav = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const hiddenRoutes = ['/vneid', '/ihanoi', '/dvc', '/quiz-take', '/ttdt'];
+  const hiddenRoutes = [
+    '/vneid',
+    '/ihanoi',
+    '/dvc',
+    '/quiz-take',
+    '/ttdt',
+    '/news',
+    '/news-detail',
+  ];
   if (hiddenRoutes.includes(location.pathname)) return null;
 
   const activeKey =
-    location.pathname === '/summary'
+    location.pathname === '/summary' || location.pathname === '/ward-introduction'
       ? '/summary'
       : location.pathname === '/profile'
         ? '/profile'
