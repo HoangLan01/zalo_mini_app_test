@@ -3661,6 +3661,13 @@ label {
   background: var(--gradient-admin-hero);
 }
 
+.hero-section .section-heading h2,
+.hero-section .eyebrow,
+.hero-section .guide-intro,
+.hero-section .step-arrow {
+  color: #ffffff;
+}
+
 .coming-soon-card {
   border-radius: var(--radius-xl);
 }

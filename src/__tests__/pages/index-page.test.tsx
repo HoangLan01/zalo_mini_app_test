@@ -67,7 +67,7 @@ describe('IndexPage action contracts', () => {
     mocks.showToast.mockResolvedValue(undefined);
   });
 
-  it('renders seven categories with only quick actions expanded by default', () => {
+  it('renders six categories with only quick actions expanded by default', () => {
     render(<IndexPage />);
 
     const banner = screen.getByRole('img', { name: /Banner giới thiệu Phường Tùng Thiện/i });
@@ -80,7 +80,6 @@ describe('IndexPage action contracts', () => {
       'Dịch vụ công',
       'Tiện ích công dân',
       'Truyền thông - Tri thức',
-      'Kinh tế - Việc làm',
       'An sinh - Xã hội',
       'Văn hóa - Du lịch',
     ];
@@ -94,6 +93,7 @@ describe('IndexPage action contracts', () => {
     expect(screen.getByRole('button', { name: 'Đặt lịch làm việc' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Nhắn OA trực tuyến' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cổng DVC Quốc gia' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kinh tế - Việc làm' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Dịch vụ công' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tiện ích công dân' }));
@@ -113,7 +113,7 @@ describe('IndexPage action contracts', () => {
     expect(screen.queryByRole('button', { name: 'Đặt lịch làm việc' })).toBeNull();
   });
 
-  it('keeps internal navigation, external DVC, and view-all contracts', () => {
+  it('keeps internal navigation, public-service WebViews, and view-all contracts', () => {
     render(<IndexPage />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Đặt lịch làm việc' }));
@@ -123,10 +123,36 @@ describe('IndexPage action contracts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dịch vụ công' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cổng DVC Quốc gia' }));
     expect(mocks.openExternalUrl).toHaveBeenCalledWith('https://dichvucong.gov.vn');
-    fireEvent.click(screen.getByRole('button', { name: 'iHaNoi — Phản ánh Hà Nội' }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/ihanoi', undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'VNeID — Định danh điện tử' }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/vneid', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Văn bản Chính phủ' }));
+    expect(mocks.openExternalUrl).toHaveBeenLastCalledWith('https://vanban.chinhphu.vn/');
+    fireEvent.click(screen.getByRole('button', { name: 'Văn bản chỉ đạo điều hành' }));
+    expect(mocks.openExternalUrl).toHaveBeenLastCalledWith(
+      'https://tungthien.hanoi.gov.vn/van-ban-chi-dao-dieu-hanh'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tiện ích công dân' }));
+    const citizenWebViews = [
+      ['Tra cứu phạt nguội', 'https://canhsatgiaothong.bocongan.gov.vn/tra-cuu-phat-nguoi'],
+      ['Bản đồ Bus', 'https://map.busmap.vn/hn'],
+      ['Điểm ngập úng', 'https://thoatnuochanoi.vn/ungngap'],
+      ['Bình dân học vụ số', 'https://www.binhdanhocvuso.gov.vn/'],
+    ] as const;
+
+    citizenWebViews.forEach(([title, url]) => {
+      fireEvent.click(screen.getByRole('button', { name: title }));
+      expect(mocks.openExternalUrl).toHaveBeenLastCalledWith(url);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'An sinh - Xã hội' }));
+    const socialSecurityWebViews = [
+      ['Tra cứu bệnh', 'https://suckhoedoisong.vn/tra-cuu-benh.htm'],
+      ['Tra cứu BHXH', 'https://baohiemxahoi.gov.vn/tracuu/Pages/tra-cuu-ho-gia-dinh.aspx'],
+    ] as const;
+
+    socialSecurityWebViews.forEach(([title, url]) => {
+      fireEvent.click(screen.getByRole('button', { name: title }));
+      expect(mocks.openExternalUrl).toHaveBeenLastCalledWith(url);
+    });
 
     const statefulPaths = new Set([
       '/dvc',
@@ -155,21 +181,6 @@ describe('IndexPage action contracts', () => {
         ],
       },
       {
-        category: 'Kinh tế - Việc làm',
-        services: [
-          ['Thông tin việc làm', '/services'],
-          ['Hỗ trợ doanh nghiệp & HKD', '/services'],
-        ],
-      },
-      {
-        category: 'An sinh - Xã hội',
-        services: [
-          ['Bảo trợ xã hội & Quỹ từ thiện', '/social-security'],
-          ['Y tế & Khám chữa bệnh', '/health'],
-          ['Bảo hiểm xã hội', '/social-security'],
-        ],
-      },
-      {
         category: 'Văn hóa - Du lịch',
         services: [
           ['Di tích lịch sử & Di sản', '/heritage'],
@@ -180,7 +191,9 @@ describe('IndexPage action contracts', () => {
     ] as const;
 
     categoryCases.forEach(({ category, services }) => {
-      fireEvent.click(screen.getByRole('button', { name: category }));
+      if (category !== 'Tiện ích công dân') {
+        fireEvent.click(screen.getByRole('button', { name: category }));
+      }
       services.forEach(([title, path]) => {
         fireEvent.click(screen.getByRole('button', { name: title }));
         expect(mocks.navigate).toHaveBeenLastCalledWith(

@@ -138,7 +138,7 @@ describe('Phase 07 summary, profile and top-level navigation', () => {
     }
   });
 
-  it('shows the supplied ward overview and all neighborhood figures', () => {
+  it('opens the neighborhood selector and shows each neighborhood official separately', () => {
     render(<SummaryPage />);
 
     expect(screen.getByRole('heading', { name: 'Tổng quan Phường Tùng Thiện' })).toBeTruthy();
@@ -151,20 +151,86 @@ describe('Phase 07 summary, profile and top-level navigation', () => {
     );
     fireEvent.click(introduction);
     expect(mocks.navigate).toHaveBeenLastCalledWith('/ward-introduction');
-    const access = screen.getByText('Danh sách 12 tổ dân phố').closest('summary');
-    const details = access?.closest('details');
-    expect(details?.open).toBe(false);
-    fireEvent.click(access!);
-    expect(details?.open).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Tổ dân phố.*Danh sách 12 tổ dân phố/i }));
 
-    const table = screen.getByRole('table', {
-      name: 'Danh sách tổ dân phố Phường Tùng Thiện',
-      hidden: true,
-    });
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(12);
-    expect(screen.getByText('Trung Sơn')).toBeTruthy();
-    expect(screen.getByText('Thắng Lợi')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Chọn tổ dân phố' })).toBeTruthy();
+    expect(screen.getByText('Tổng: 12 tổ dân phố')).toBeTruthy();
+    const neighborhoodButtons = screen.getAllByRole('button', { name: /^Chọn TDP / });
+    expect(neighborhoodButtons).toHaveLength(12);
+    expect(neighborhoodButtons[0].getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'TDP Trung Sơn' })).toBeTruthy();
+    expect(screen.getByText('1.161')).toBeTruthy();
+    expect(screen.getByText('4.594')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cán bộ phụ trách' })).toBeTruthy();
+    expect(screen.getByText('Bà Nguyễn Thị Ngọc Trâm')).toBeTruthy();
+    expect(screen.getByText('Ông Chu Văn Hiệp')).toBeTruthy();
+    expect(screen.getByText('Bà Nguyễn Thị Kim Dung')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Trung Hậu' }));
+    expect(screen.getByText('Chi tiết TDP Trung Hậu')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'TDP Trung Hậu' })).toBeTruthy();
+    expect(screen.getByText('1.058')).toBeTruthy();
+    expect(screen.getByText('4.172')).toBeTruthy();
+    expect(screen.getByText('Ông Cao Văn Minh')).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.queryByText('1.161')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Chọn TDP Trung Hậu' }).getAttribute('aria-pressed')
+    ).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại Tổng hợp' }));
+    expect(screen.getByRole('heading', { name: 'Tổng quan Phường Tùng Thiện' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Sơn Đồng|18\.867|66\.320|21\.57/);
+  });
+
+  it('omits unavailable roles and splits multiple neighborhood police officers', () => {
+    render(<SummaryPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Tổ dân phố.*Danh sách 12 tổ dân phố/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Xuân Sơn' }));
+    expect(screen.getByText('Ông Đỗ Tiến Dũng')).toBeTruthy();
+    expect(screen.getByText('Ông Vũ Thái')).toBeTruthy();
+    expect(screen.queryByText('Bí thư Chi bộ tổ dân phố')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Thắng Lợi' }));
+    expect(screen.getByText('Bà Bùi Thị Anh Quỳnh')).toBeTruthy();
+    expect(screen.getByText('Ông Nguyễn Duy Thương')).toBeTruthy();
+    expect(screen.queryByText('Bí thư Chi bộ tổ dân phố')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Vị Thủy' }));
+    expect(screen.getByText('Ông Nguyễn Đình Biên')).toBeTruthy();
+    expect(screen.getByText('Ông Hà Quang Hưng')).toBeTruthy();
+    expect(screen.queryByText('Bí thư Chi bộ tổ dân phố')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Hữu Nghị' }));
+    expect(screen.getByText('Ông Lê Anh Huy')).toBeTruthy();
+    expect(screen.getByText('Ông Vũ Tuấn Vũ')).toBeTruthy();
+    expect(screen.getAllByText('Cảnh sát khu vực')).toHaveLength(2);
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Sơn Lộc' }));
+    expect(screen.getByText('Bà Đôn Thị Hằng')).toBeTruthy();
+    expect(screen.getByText('Ông Kiều Văn Thành')).toBeTruthy();
+    expect(screen.getAllByText('Cảnh sát khu vực')).toHaveLength(2);
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Thanh Vị' }));
+    expect(screen.getByText('Ông Nguyễn Thành Trung')).toBeTruthy();
+    expect(screen.getByText('Ông Hoàng Quốc Đạt')).toBeTruthy();
+    expect(screen.queryByText('Tổ trưởng tổ dân phố')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn TDP Văn Khê' }));
+    expect(screen.getByText('Ông Đào Mạnh Quân')).toBeTruthy();
+    expect(screen.getByText('Ông Vũ Trung Kiên')).toBeTruthy();
+    expect(screen.queryByText('Tổ trưởng tổ dân phố')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it('shows the official overview content on the ward introduction screen', () => {
