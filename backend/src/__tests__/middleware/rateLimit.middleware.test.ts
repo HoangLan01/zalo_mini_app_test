@@ -2,7 +2,12 @@
  * Unit tests for rateLimit middleware
  */
 import { Request, Response, NextFunction } from 'express';
-import { globalRateLimiter, globalIpRateLimiter } from '../../middleware/rateLimit.middleware';
+import {
+  adminLoginRateLimiter,
+  globalRateLimiter,
+  globalIpRateLimiter,
+  zaloLoginRateLimiter,
+} from '../../middleware/rateLimit.middleware';
 import jwt from 'jsonwebtoken';
 
 jest.mock('jsonwebtoken');
@@ -62,5 +67,46 @@ describe('rateLimit.middleware', () => {
     expect(nextFunction).toHaveBeenCalled();
     // IpLimiter uses getIpOnlyKey, so it should not verify tokens
     expect(jwt.verify).not.toHaveBeenCalled();
+  });
+
+  it('allows more than 200 Zalo logins from one hall IP', async () => {
+    await Promise.all(
+      Array.from({ length: 250 }, () =>
+        zaloLoginRateLimiter(
+          { ...mockReq, ip: '203.0.113.200' } as Request,
+          mockRes as Response,
+          nextFunction,
+        ),
+      ),
+    );
+
+    expect(nextFunction).toHaveBeenCalledTimes(250);
+    expect(mockRes.status).not.toHaveBeenCalledWith(429);
+  });
+
+  it('allows the expected full quiz journey for 250 users behind one hall IP', async () => {
+    await Promise.all(
+      Array.from({ length: 250 * 8 }, () =>
+        globalIpRateLimiter(
+          { ...mockReq, ip: '203.0.113.202' } as Request,
+          mockRes as Response,
+          nextFunction,
+        ),
+      ),
+    );
+
+    expect(nextFunction).toHaveBeenCalledTimes(2000);
+    expect(mockRes.status).not.toHaveBeenCalledWith(429);
+  });
+
+  it('keeps the admin login limit strict on a shared IP', async () => {
+    mockReq = { ...mockReq, ip: '203.0.113.201' };
+
+    for (let requestNumber = 0; requestNumber < 31; requestNumber += 1) {
+      await adminLoginRateLimiter(mockReq as Request, mockRes as Response, nextFunction);
+    }
+
+    expect(nextFunction).toHaveBeenCalledTimes(30);
+    expect(mockRes.status).toHaveBeenCalledWith(429);
   });
 });

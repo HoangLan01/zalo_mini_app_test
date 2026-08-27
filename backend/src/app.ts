@@ -4,9 +4,9 @@ import cors from 'cors';
 import {
   adminBookingRateLimiter,
   adminQuizRateLimiter,
-  authRateLimiter,
   globalIpRateLimiter,
   globalRateLimiter,
+  publicContentRateLimiter,
   publicQuizRateLimiter
 } from './middleware/rateLimit.middleware';
 import { errorHandler } from './middleware/errorHandler.middleware';
@@ -108,14 +108,14 @@ app.get('/health', async (req, res) => {
   }
 });
 
-app.use('/api/auth', authRateLimiter, authRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/feedbacks', feedbackRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/ratings', ratingRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/quiz', publicQuizRateLimiter, quizRoutes);
-app.use('/api/events', publicQuizRateLimiter, eventsRoutes);
-app.use('/api/articles', publicQuizRateLimiter, articleRoutes);
+app.use('/api/events', publicContentRateLimiter, eventsRoutes);
+app.use('/api/articles', publicContentRateLimiter, articleRoutes);
 app.use('/api/admin/quiz', adminQuizRateLimiter, adminQuizRoutes);
 app.use('/api/admin/events', adminQuizRateLimiter, adminEventsRoutes);
 app.use('/api/admin/bookings', adminBookingRateLimiter, adminBookingRoutes);

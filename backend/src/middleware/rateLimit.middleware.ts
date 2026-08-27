@@ -43,13 +43,21 @@ const createLimiter = (
 });
 
 export const globalRateLimiter = createLimiter('RATE_LIMIT_GLOBAL_MAX_REQUESTS', 1000);
-export const globalIpRateLimiter = createLimiter('RATE_LIMIT_GLOBAL_IP_MAX_REQUESTS', 1500, {
+export const globalIpRateLimiter = createLimiter('RATE_LIMIT_GLOBAL_IP_MAX_REQUESTS', 5000, {
   keyGenerator: getIpOnlyKey
 });
-export const authRateLimiter = createLimiter('RATE_LIMIT_AUTH_MAX_REQUESTS', 30);
+export const zaloLoginRateLimiter = createLimiter('RATE_LIMIT_ZALO_LOGIN_MAX_REQUESTS', 500, {
+  keyGenerator: getIpOnlyKey
+});
+export const adminLoginRateLimiter = createLimiter(
+  'RATE_LIMIT_ADMIN_LOGIN_MAX_REQUESTS',
+  parseEnvInt('RATE_LIMIT_AUTH_MAX_REQUESTS', 30),
+  { keyGenerator: getIpOnlyKey }
+);
 export const adminQuizRateLimiter = createLimiter('RATE_LIMIT_ADMIN_QUIZ_MAX_REQUESTS', 500);
 export const adminBookingRateLimiter = createLimiter('RATE_LIMIT_ADMIN_BOOKING_MAX_REQUESTS', 500);
 export const publicQuizRateLimiter = createLimiter('RATE_LIMIT_PUBLIC_QUIZ_MAX_REQUESTS', 500);
+export const publicContentRateLimiter = createLimiter('RATE_LIMIT_PUBLIC_CONTENT_MAX_REQUESTS', 3000);
 export const feedbackCreateIpRateLimiter = createLimiter('RATE_LIMIT_FEEDBACK_CREATE_IP_MAX_REQUESTS', 10, {
   window: creationWindowMs,
   keyGenerator: getIpOnlyKey

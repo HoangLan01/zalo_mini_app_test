@@ -89,23 +89,21 @@ export const startAttempt = async (setId: string, userId: string) => {
 
   if (!set) throw new Error('QUIZ_NOT_OPEN');
 
-  const existing = await prisma.quizAttempt.findUnique({
-    where: { userId_quizSetId: { userId, quizSetId: setId } }
-  });
-
-  if (existing?.status === 'SUBMITTED' || existing?.status === 'EXPIRED') {
-    throw new Error('ATTEMPT_ALREADY_SUBMITTED');
-  }
-
-  if (existing) return existing;
-
-  return prisma.quizAttempt.create({
-    data: {
+  const attempt = await prisma.quizAttempt.upsert({
+    where: { userId_quizSetId: { userId, quizSetId: setId } },
+    update: {},
+    create: {
       userId,
       quizSetId: setId,
       maxScore: set.questions.reduce((sum, q) => sum + q.points, 0)
     }
   });
+
+  if (attempt.status === 'SUBMITTED' || attempt.status === 'EXPIRED') {
+    throw new Error('ATTEMPT_ALREADY_SUBMITTED');
+  }
+
+  return attempt;
 };
 
 export const submitAttempt = async (
@@ -116,6 +114,7 @@ export const submitAttempt = async (
   const attempt = await prisma.quizAttempt.findFirst({
     where: { id: attemptId, userId },
     include: {
+      answers: true,
       quizSet: {
         include: {
           questions: {
@@ -129,7 +128,7 @@ export const submitAttempt = async (
   });
 
   if (!attempt) throw new Error('NOT_FOUND');
-  if (attempt.status !== 'IN_PROGRESS') throw new Error('ATTEMPT_ALREADY_SUBMITTED');
+  if (attempt.status !== 'IN_PROGRESS') return attempt;
 
   const answerMap = new Map(input.answers.map(answer => [answer.questionId, answer.selectedOptionId || null]));
   let score = 0;
@@ -160,19 +159,34 @@ export const submitAttempt = async (
   const status: QuizAttemptStatus = input.expired || elapsedSeconds >= attempt.quizSet.timeLimit ? 'EXPIRED' : 'SUBMITTED';
 
   return prisma.$transaction(async tx => {
-    await tx.quizAttemptAnswer.deleteMany({ where: { attemptId } });
-    await tx.quizAttemptAnswer.createMany({ data: answerRows });
-    return tx.quizAttempt.update({
-      where: { id: attemptId },
+    const claimed = await tx.quizAttempt.updateMany({
+      where: { id: attemptId, userId, status: 'IN_PROGRESS' },
       data: {
         score,
         maxScore,
-          timeTaken,
+        timeTaken,
         status,
         submittedAt: new Date()
-      },
+      }
+    });
+
+    if (claimed.count === 0) {
+      const existing = await tx.quizAttempt.findFirst({
+        where: { id: attemptId, userId },
+        include: { answers: true }
+      });
+      if (!existing) throw new Error('NOT_FOUND');
+      return existing;
+    }
+
+    await tx.quizAttemptAnswer.deleteMany({ where: { attemptId } });
+    await tx.quizAttemptAnswer.createMany({ data: answerRows });
+    const submitted = await tx.quizAttempt.findFirst({
+      where: { id: attemptId, userId },
       include: { answers: true }
     });
+    if (!submitted) throw new Error('NOT_FOUND');
+    return submitted;
   });
 };
 

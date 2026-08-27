@@ -279,6 +279,7 @@ model QuizAttemptAnswer {
 
   @@index([attemptId])
   @@index([questionId])
+  @@unique([attemptId, questionId])
   @@map("quiz_attempt_answers")
 }
 

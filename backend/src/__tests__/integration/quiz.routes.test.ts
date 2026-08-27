@@ -96,8 +96,7 @@ describe('POST /api/quiz/sets/:setId/attempts/start', () => {
       questions: [{ points: 10 }, { points: 20 }],
     };
     prismaMock.quizSet.findFirst.mockResolvedValue(mockSet as any);
-    prismaMock.quizAttempt.findUnique.mockResolvedValue(null);
-    prismaMock.quizAttempt.create.mockResolvedValue({
+    prismaMock.quizAttempt.upsert.mockResolvedValue({
       id: 'attempt-1',
       userId: 'test-user-id',
       quizSetId: 'set-1',

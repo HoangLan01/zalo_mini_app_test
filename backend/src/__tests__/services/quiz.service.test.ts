@@ -55,8 +55,7 @@ describe('startAttempt', () => {
       questions: [{ points: 10 }, { points: 20 }],
     };
     prismaMock.quizSet.findFirst.mockResolvedValue(mockSet as any);
-    prismaMock.quizAttempt.findUnique.mockResolvedValue(null);
-    prismaMock.quizAttempt.create.mockResolvedValue({
+    prismaMock.quizAttempt.upsert.mockResolvedValue({
       id: 'attempt-1',
       userId: 'user-1',
       quizSetId: 'set-1',
@@ -72,6 +71,11 @@ describe('startAttempt', () => {
 
     expect(result.maxScore).toBe(30);
     expect(result.status).toBe('IN_PROGRESS');
+    expect(prismaMock.quizAttempt.upsert).toHaveBeenCalledWith({
+      where: { userId_quizSetId: { userId: 'user-1', quizSetId: 'set-1' } },
+      update: {},
+      create: { userId: 'user-1', quizSetId: 'set-1', maxScore: 30 },
+    });
   });
 
   it('should throw QUIZ_NOT_OPEN for non-published set', async () => {
@@ -84,7 +88,7 @@ describe('startAttempt', () => {
   it('should throw ATTEMPT_ALREADY_SUBMITTED for submitted attempt', async () => {
     const mockSet = { id: 'set-1', status: 'PUBLISHED', archivedAt: null, questions: [] };
     prismaMock.quizSet.findFirst.mockResolvedValue(mockSet as any);
-    prismaMock.quizAttempt.findUnique.mockResolvedValue({
+    prismaMock.quizAttempt.upsert.mockResolvedValue({
       id: 'attempt-1',
       status: 'SUBMITTED',
     } as any);
@@ -103,12 +107,118 @@ describe('startAttempt', () => {
       userId: 'user-1',
       quizSetId: 'set-1',
     };
-    prismaMock.quizAttempt.findUnique.mockResolvedValue(existingAttempt as any);
+    prismaMock.quizAttempt.upsert.mockResolvedValue(existingAttempt as any);
 
     const result = await quizService.startAttempt('set-1', 'user-1');
 
     expect(result.id).toBe('attempt-1');
-    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.upsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('submitAttempt', () => {
+  const startedAt = new Date(Date.now() - 30_000);
+  const inProgressAttempt = {
+    id: 'attempt-1',
+    userId: 'user-1',
+    quizSetId: 'set-1',
+    score: 0,
+    maxScore: 10,
+    timeTaken: 0,
+    status: 'IN_PROGRESS',
+    startedAt,
+    submittedAt: null,
+    answers: [],
+    quizSet: {
+      timeLimit: 600,
+      questions: [
+        {
+          id: 'question-1',
+          points: 10,
+          content: 'Question 1',
+          options: [
+            { id: 'option-1', content: 'Correct', isCorrect: true },
+            { id: 'option-2', content: 'Incorrect', isCorrect: false },
+          ],
+        },
+      ],
+    },
+  };
+
+  it('claims an in-progress attempt before writing its answers', async () => {
+    const submittedAttempt = {
+      ...inProgressAttempt,
+      status: 'SUBMITTED',
+      score: 10,
+      timeTaken: 30,
+      submittedAt: new Date(),
+      answers: [{ id: 'answer-1', questionId: 'question-1' }],
+    };
+    prismaMock.quizAttempt.findFirst
+      .mockResolvedValueOnce(inProgressAttempt as any)
+      .mockResolvedValueOnce(submittedAttempt as any);
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.quizAttemptAnswer.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.quizAttemptAnswer.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.$transaction.mockImplementation(async (callback: any) => callback(prismaMock));
+
+    const result = await quizService.submitAttempt('attempt-1', 'user-1', {
+      timeTaken: 30,
+      answers: [{ questionId: 'question-1', selectedOptionId: 'option-1' }],
+    });
+
+    expect(result.status).toBe('SUBMITTED');
+    expect(prismaMock.quizAttempt.updateMany).toHaveBeenCalledWith({
+      where: { id: 'attempt-1', userId: 'user-1', status: 'IN_PROGRESS' },
+      data: expect.objectContaining({ score: 10, maxScore: 10, status: 'SUBMITTED' }),
+    });
+    expect(prismaMock.quizAttemptAnswer.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ attemptId: 'attempt-1', questionId: 'question-1' })],
+    });
+  });
+
+  it('returns the saved attempt when the same submission is retried', async () => {
+    const submittedAttempt = {
+      ...inProgressAttempt,
+      status: 'SUBMITTED',
+      score: 10,
+      submittedAt: new Date(),
+      answers: [{ id: 'answer-1', questionId: 'question-1' }],
+    };
+    prismaMock.quizAttempt.findFirst.mockResolvedValue(submittedAttempt as any);
+
+    const result = await quizService.submitAttempt('attempt-1', 'user-1', {
+      timeTaken: 30,
+      answers: [{ questionId: 'question-1', selectedOptionId: 'option-1' }],
+    });
+
+    expect(result.status).toBe('SUBMITTED');
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttemptAnswer.createMany).not.toHaveBeenCalled();
+  });
+
+  it('does not rewrite answers when another request wins the submission race', async () => {
+    const submittedAttempt = {
+      ...inProgressAttempt,
+      status: 'SUBMITTED',
+      score: 10,
+      submittedAt: new Date(),
+      answers: [{ id: 'answer-1', questionId: 'question-1' }],
+    };
+    prismaMock.quizAttempt.findFirst
+      .mockResolvedValueOnce(inProgressAttempt as any)
+      .mockResolvedValueOnce(submittedAttempt as any);
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.$transaction.mockImplementation(async (callback: any) => callback(prismaMock));
+
+    const result = await quizService.submitAttempt('attempt-1', 'user-1', {
+      timeTaken: 30,
+      answers: [{ questionId: 'question-1', selectedOptionId: 'option-1' }],
+    });
+
+    expect(result.status).toBe('SUBMITTED');
+    expect(prismaMock.quizAttemptAnswer.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttemptAnswer.createMany).not.toHaveBeenCalled();
   });
 });
 
