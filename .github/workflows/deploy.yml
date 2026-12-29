@@ -5,72 +5,176 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      target:
+        description: Select the production target to deploy
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - frontend
+          - admin
+          - backend
 
 concurrency:
   group: deploy-production
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   NODE_VERSION: 20
   FRONTEND_NPM_VERSION: 11.7.0
 
 jobs:
-  validate_deploy_config:
-    name: Validate Deploy Config
+  detect_changes:
+    name: Detect Deployment Targets
     runs-on: ubuntu-latest
     outputs:
-      frontend_ready: ${{ steps.validate.outputs.frontend_ready }}
-      admin_ready: ${{ steps.validate.outputs.admin_ready }}
-      backend_ready: ${{ steps.validate.outputs.backend_ready }}
+      frontend: ${{ steps.detect.outputs.frontend }}
+      admin: ${{ steps.detect.outputs.admin }}
+      backend: ${{ steps.detect.outputs.backend }}
+      any: ${{ steps.detect.outputs.any }}
     steps:
-      - id: validate
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        name: Select changed applications
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_TARGET: ${{ inputs.target }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
         run: |
-          frontend_ready=true
-          admin_ready=true
-          backend_ready=true
+          frontend=false
+          admin=false
+          backend=false
 
-          if [[ -z "${{ secrets.SSH_HOST }}" || -z "${{ secrets.SSH_USER }}" || -z "${{ secrets.SSH_PRIVATE_KEY }}" ]]; then
-            frontend_ready=false
-            admin_ready=false
-            backend_ready=false
-            echo "Missing shared SSH deploy secrets." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            case "$MANUAL_TARGET" in
+              all)
+                frontend=true
+                admin=true
+                backend=true
+                ;;
+              frontend) frontend=true ;;
+              admin) admin=true ;;
+              backend) backend=true ;;
+              *)
+                echo "Unsupported manual target: $MANUAL_TARGET" >&2
+                exit 1
+                ;;
+            esac
+          else
+            base_sha="$BEFORE_SHA"
+            if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]] || ! git cat-file -e "$base_sha^{commit}"; then
+              base_sha="$(git rev-parse "$CURRENT_SHA^")"
+            fi
+
+            changed_files="$(git diff --name-only "$base_sha" "$CURRENT_SHA")"
+            printf '%s\n' "$changed_files"
+
+            while IFS= read -r file; do
+              case "$file" in
+                src/*|images/*|public/*|index.html|package.json|package-lock.json|app-config.json|zmp-cli.json|vite.config.*|vitest.config.*|tsconfig*.json|postcss.config.*|scripts/check-env-examples.mjs|scripts/check-vietnamese-encoding.mjs)
+                  frontend=true
+                  ;;
+                admin/*)
+                  admin=true
+                  ;;
+                backend/*)
+                  backend=true
+                  ;;
+              esac
+            done <<< "$changed_files"
           fi
 
-          if [[ -z "${{ secrets.DEPLOY_FRONTEND_DIR }}" ]]; then
-            frontend_ready=false
-            echo "Frontend deploy skipped: missing DEPLOY_FRONTEND_DIR." >> "$GITHUB_STEP_SUMMARY"
+          any=false
+          if [[ "$frontend" == "true" || "$admin" == "true" || "$backend" == "true" ]]; then
+            any=true
           fi
 
-          if [[ -z "${{ secrets.DEPLOY_ADMIN_DIR }}" ]]; then
-            admin_ready=false
-            echo "Admin deploy skipped: missing DEPLOY_ADMIN_DIR." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "frontend=$frontend"
+            echo "admin=$admin"
+            echo "backend=$backend"
+            echo "any=$any"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Deployment targets"
+            echo "- Frontend: $frontend"
+            echo "- Admin: $admin"
+            echo "- Backend: $backend"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  validate_deploy_config:
+    name: Validate Deploy Config
+    needs: detect_changes
+    if: ${{ needs.detect_changes.outputs.any == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_ADMIN_DIR: ${{ secrets.DEPLOY_ADMIN_DIR }}
+      DEPLOY_BACKEND_DIR: ${{ secrets.DEPLOY_BACKEND_DIR }}
+      DEPLOY_FRONTEND_DIR: ${{ secrets.DEPLOY_FRONTEND_DIR }}
+      PROD_API_URL: ${{ vars.PROD_API_URL }}
+      PROD_ZALO_OA_ID: ${{ vars.PROD_ZALO_OA_ID }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+    steps:
+      - name: Check required variables and secrets
+        shell: bash
+        env:
+          DEPLOY_ADMIN: ${{ needs.detect_changes.outputs.admin }}
+          DEPLOY_BACKEND: ${{ needs.detect_changes.outputs.backend }}
+          DEPLOY_FRONTEND: ${{ needs.detect_changes.outputs.frontend }}
+        run: |
+          missing=false
+
+          require_value() {
+            local name="$1"
+            local value="$2"
+            if [[ -z "$value" ]]; then
+              echo "Missing required Actions configuration: $name" >> "$GITHUB_STEP_SUMMARY"
+              missing=true
+            fi
+          }
+
+          require_value SSH_HOST "$SSH_HOST"
+          require_value SSH_USER "$SSH_USER"
+          require_value SSH_PRIVATE_KEY "$SSH_PRIVATE_KEY"
+
+          if [[ "$DEPLOY_FRONTEND" == "true" ]]; then
+            require_value DEPLOY_FRONTEND_DIR "$DEPLOY_FRONTEND_DIR"
+            require_value PROD_API_URL "$PROD_API_URL"
+            require_value PROD_ZALO_OA_ID "$PROD_ZALO_OA_ID"
           fi
 
-          if [[ -z "${{ secrets.DEPLOY_BACKEND_DIR }}" ]]; then
-            backend_ready=false
-            echo "Backend deploy skipped: missing DEPLOY_BACKEND_DIR." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$DEPLOY_ADMIN" == "true" ]]; then
+            require_value DEPLOY_ADMIN_DIR "$DEPLOY_ADMIN_DIR"
+            require_value PROD_API_URL "$PROD_API_URL"
           fi
 
-          if [[ -z "${{ vars.PROD_API_URL }}" ]]; then
-            frontend_ready=false
-            admin_ready=false
-            echo "Static builds skipped: missing repository variable PROD_API_URL." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$DEPLOY_BACKEND" == "true" ]]; then
+            require_value DEPLOY_BACKEND_DIR "$DEPLOY_BACKEND_DIR"
           fi
 
-          if [[ -z "${{ vars.PROD_ZALO_OA_ID }}" ]]; then
-            frontend_ready=false
-            echo "Frontend deploy skipped: missing repository variable PROD_ZALO_OA_ID." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$missing" == "true" ]]; then
+            exit 1
           fi
 
-          echo "frontend_ready=$frontend_ready" >> "$GITHUB_OUTPUT"
-          echo "admin_ready=$admin_ready" >> "$GITHUB_OUTPUT"
-          echo "backend_ready=$backend_ready" >> "$GITHUB_OUTPUT"
-
-  deploy_frontend:
-    name: Deploy Frontend
-    needs: validate_deploy_config
-    if: ${{ needs.validate_deploy_config.outputs.frontend_ready == 'true' }}
+  quality_gate:
+    name: Test and Build Selected Applications
+    needs:
+      - detect_changes
+      - validate_deploy_config
+    if: ${{ needs.detect_changes.outputs.any == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,19 +183,96 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            admin/package-lock.json
+            backend/package-lock.json
 
       - name: Use frontend npm version
+        if: ${{ needs.detect_changes.outputs.frontend == 'true' }}
         run: npm install --global npm@${{ env.FRONTEND_NPM_VERSION }}
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build frontend
-        run: npm run build
+      - name: Test and build frontend
+        if: ${{ needs.detect_changes.outputs.frontend == 'true' }}
         env:
           VITE_API_URL: ${{ vars.PROD_API_URL }}
           VITE_ZALO_OA_ID: ${{ vars.PROD_ZALO_OA_ID }}
+        run: |
+          npm ci
+          npm run check:env-examples
+          npm run check:vi-encoding
+          npm audit --omit=dev --audit-level=high
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Upload frontend release
+        if: ${{ needs.detect_changes.outputs.frontend == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-release
+          path: www/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Test and build Admin
+        if: ${{ needs.detect_changes.outputs.admin == 'true' }}
+        working-directory: admin
+        env:
+          VITE_API_URL: ${{ vars.PROD_API_URL }}
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run build
+
+      - name: Upload Admin release
+        if: ${{ needs.detect_changes.outputs.admin == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-release
+          path: admin/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Test and build backend
+        if: ${{ needs.detect_changes.outputs.backend == 'true' }}
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ci_dummy_db
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npx prisma validate
+          npx prisma generate
+          npm run test:ci
+          npm run build
+
+      - name: Upload backend release
+        if: ${{ needs.detect_changes.outputs.backend == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-release
+          path: |
+            backend/dist/
+            backend/prisma/
+            backend/package.json
+            backend/package-lock.json
+            backend/ecosystem.config.js
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy_frontend:
+    name: Deploy Frontend
+    needs:
+      - detect_changes
+      - quality_gate
+    if: ${{ needs.detect_changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-release
+          path: release
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -99,41 +280,32 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Add SSH host key
-        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync frontend files
-        run: rsync -az --delete www/ "$SSH_USER@$SSH_HOST:$DEPLOY_FRONTEND_DIR/"
         env:
+          DEPLOY_FRONTEND_DIR: ${{ secrets.DEPLOY_FRONTEND_DIR }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_FRONTEND_DIR: ${{ secrets.DEPLOY_FRONTEND_DIR }}
+        run: rsync -az --delete release/ "$SSH_USER@$SSH_HOST:$DEPLOY_FRONTEND_DIR/"
+
+      - name: Verify frontend
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 2 --head https://phuongtungthien.vn
 
   deploy_admin:
     name: Deploy Admin
-    needs: validate_deploy_config
-    if: ${{ needs.validate_deploy_config.outputs.admin_ready == 'true' }}
+    needs:
+      - detect_changes
+      - quality_gate
+    if: ${{ needs.detect_changes.outputs.admin == 'true' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: admin
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: admin/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build admin
-        run: npm run build
-        env:
-          VITE_API_URL: ${{ vars.PROD_API_URL }}
+          name: admin-release
+          path: release
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -141,42 +313,32 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Add SSH host key
-        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
-      - name: Sync admin files
-        run: rsync -az --delete dist/ "$SSH_USER@$SSH_HOST:$DEPLOY_ADMIN_DIR/"
+      - name: Sync Admin files
         env:
+          DEPLOY_ADMIN_DIR: ${{ secrets.DEPLOY_ADMIN_DIR }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_ADMIN_DIR: ${{ secrets.DEPLOY_ADMIN_DIR }}
+        run: rsync -az --delete release/ "$SSH_USER@$SSH_HOST:$DEPLOY_ADMIN_DIR/"
+
+      - name: Verify Admin
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 2 --head https://admin.phuongtungthien.vn
 
   deploy_backend:
     name: Deploy Backend
-    needs: validate_deploy_config
-    if: ${{ needs.validate_deploy_config.outputs.backend_ready == 'true' }}
+    needs:
+      - detect_changes
+      - quality_gate
+    if: ${{ needs.detect_changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Generate Prisma client
-        run: npx prisma generate
-
-      - name: Build backend
-        run: npm run build
+          name: backend-release
+          path: release
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -184,29 +346,33 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Add SSH host key
-        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync backend release
-        run: >
-          rsync -az --delete
-          dist prisma package.json package-lock.json ecosystem.config.js
-          "$SSH_USER@$SSH_HOST:$DEPLOY_BACKEND_DIR/"
         env:
+          DEPLOY_BACKEND_DIR: ${{ secrets.DEPLOY_BACKEND_DIR }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_BACKEND_DIR: ${{ secrets.DEPLOY_BACKEND_DIR }}
+        run: >
+          rsync -az --delete
+          release/dist release/prisma release/package.json release/package-lock.json release/ecosystem.config.js
+          "$SSH_USER@$SSH_HOST:$DEPLOY_BACKEND_DIR/"
 
       - name: Install and restart backend
+        env:
+          DEPLOY_BACKEND_DIR: ${{ secrets.DEPLOY_BACKEND_DIR }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
         run: >
           ssh "$SSH_USER@$SSH_HOST"
           "cd '$DEPLOY_BACKEND_DIR'
           && npm ci --omit=dev
           && npx prisma generate
           && npx prisma migrate deploy
+          && mkdir -p logs
           && pm2 startOrReload ecosystem.config.js --update-env"
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_BACKEND_DIR: ${{ secrets.DEPLOY_BACKEND_DIR }}
+
+      - name: Verify backend health
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 2 https://api.phuongtungthien.vn/health
