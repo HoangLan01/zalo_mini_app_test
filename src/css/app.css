@@ -4184,7 +4184,7 @@ body,
   padding: var(--ds-space-4, 16px);
 }
 
-.workflow-page__content--form {
+.workflow-page__content.workflow-page__content--form {
   padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
   scroll-padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
 }
