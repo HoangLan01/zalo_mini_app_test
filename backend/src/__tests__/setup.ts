@@ -13,6 +13,8 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env.test') });
 
 // Ensure test-safe defaults
 process.env.NODE_ENV = 'test';
+// .env.test is not committed, so CI relies on this default for the admin origin check.
+process.env.ADMIN_APP_URL = process.env.ADMIN_APP_URL || 'http://admin.test';
 
 import jwt from 'jsonwebtoken';
 import prismaMock from '../__mocks__/prismaClient';
