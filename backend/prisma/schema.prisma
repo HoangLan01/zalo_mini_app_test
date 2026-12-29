@@ -19,28 +19,28 @@ model OAToken {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  zaloId       String?       @unique @db.VarChar(64)
-  displayName  String        @db.VarChar(255)
-  avatarUrl    String?
-  email        String?       @unique @db.VarChar(255)
-  passwordHash String?
-  phoneToken   String?
-  role         UserRole      @default(USER)
-  status       UserStatus    @default(ACTIVE)
-  sessionVersion Int         @default(0)
-  mustChangePassword Boolean @default(false)
-  lastLoginAt  DateTime?     @db.Timestamptz(6)
-  createdById  String?
-  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime      @default(now()) @updatedAt @db.Timestamptz(6)
-  createdBy    User?         @relation("AdminCreatedBy", fields: [createdById], references: [id])
-  createdUsers User[]        @relation("AdminCreatedBy")
-  auditLogs    AdminAuditLog[] @relation("AdminAuditActor")
-  bookings     Booking[]
-  feedbacks    Feedback[]
-  ratings      Rating[]
-  attempts     QuizAttempt[]
+  id                 String          @id @default(uuid())
+  zaloId             String?         @unique @db.VarChar(64)
+  displayName        String          @db.VarChar(255)
+  avatarUrl          String?
+  email              String?         @unique @db.VarChar(255)
+  passwordHash       String?
+  phoneToken         String?
+  role               UserRole        @default(USER)
+  status             UserStatus      @default(ACTIVE)
+  sessionVersion     Int             @default(0)
+  mustChangePassword Boolean         @default(false)
+  lastLoginAt        DateTime?       @db.Timestamptz(6)
+  createdById        String?
+  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  createdBy          User?           @relation("AdminCreatedBy", fields: [createdById], references: [id])
+  createdUsers       User[]          @relation("AdminCreatedBy")
+  auditLogs          AdminAuditLog[] @relation("AdminAuditActor")
+  bookings           Booking[]
+  feedbacks          Feedback[]
+  ratings            Rating[]
+  attempts           QuizAttempt[]
 
   @@index([createdAt(sort: Desc)])
   @@index([zaloId])
@@ -96,27 +96,27 @@ model Booking {
 }
 
 model Feedback {
-  id          String           @id @default(uuid())
-  code        String           @unique @db.VarChar(20)
-  userId      String
-  type        FeedbackType     @default(FIELD)
-  title       String           @db.VarChar(100)
-  category    FeedbackCategory
-  serviceUnit String?          @db.VarChar(255)
-  satisfactionScore Int?       @db.SmallInt
-  contactPhone String?         @db.VarChar(20)
-  description String
-  imageUrls   String[]         @default([])
-  latitude    Float?
-  longitude   Float?
-  address     String?
-  status      FeedbackStatus   @default(PENDING)
-  response    String?
-  respondedAt DateTime?        @db.Timestamptz(6)
-  oaMessageId String?
-  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
-  user        User             @relation(fields: [userId], references: [id])
+  id                String           @id @default(uuid())
+  code              String           @unique @db.VarChar(20)
+  userId            String
+  type              FeedbackType     @default(FIELD)
+  title             String           @db.VarChar(100)
+  category          FeedbackCategory
+  serviceUnit       String?          @db.VarChar(255)
+  satisfactionScore Int?             @db.SmallInt
+  contactPhone      String?          @db.VarChar(20)
+  description       String
+  imageUrls         String[]         @default([])
+  latitude          Float?
+  longitude         Float?
+  address           String?
+  status            FeedbackStatus   @default(PENDING)
+  response          String?
+  respondedAt       DateTime?        @db.Timestamptz(6)
+  oaMessageId       String?
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+  user              User             @relation(fields: [userId], references: [id])
 
   @@index([createdAt(sort: Desc)])
   @@index([type])
@@ -170,6 +170,145 @@ model Event {
   @@map("events")
 }
 
+model Department {
+  id             String                    @id @default(uuid())
+  code           String?                   @unique @db.VarChar(50)
+  name           String                    @db.VarChar(255)
+  normalizedName String                    @unique @db.VarChar(255)
+  order          Int                       @default(0)
+  isActive       Boolean                   @default(true)
+  createdAt      DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @db.Timestamptz(6)
+  participants   SpecialTopicParticipant[]
+
+  @@index([isActive, order, name])
+  @@map("departments")
+}
+
+model SpecialTopic {
+  id               String                    @id @default(uuid())
+  slug             String                    @unique @db.VarChar(120)
+  title            String                    @db.VarChar(255)
+  description      String?
+  status           SpecialTopicStatus        @default(DRAFT)
+  version          Int                       @default(1)
+  order            Int                       @default(0)
+  allowRetake      Boolean                   @default(true)
+  timeLimitSeconds Int?
+  opensAt          DateTime?                 @db.Timestamptz(6)
+  closesAt         DateTime?                 @db.Timestamptz(6)
+  publishedAt      DateTime?                 @db.Timestamptz(6)
+  closedAt         DateTime?                 @db.Timestamptz(6)
+  archivedAt       DateTime?                 @db.Timestamptz(6)
+  createdAt        DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                  @updatedAt @db.Timestamptz(6)
+  questions        SpecialTopicQuestion[]
+  participants     SpecialTopicParticipant[]
+  attempts         SpecialTopicAttempt[]
+
+  @@index([status, archivedAt, opensAt, closesAt])
+  @@index([order, createdAt(sort: Desc)])
+  @@map("special_topics")
+}
+
+model SpecialTopicQuestion {
+  id          String               @id @default(uuid())
+  topicId     String
+  content     String
+  points      Int                  @default(1)
+  order       Int                  @default(0)
+  explanation String?
+  archivedAt  DateTime?            @db.Timestamptz(6)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(6)
+  topic       SpecialTopic         @relation(fields: [topicId], references: [id])
+  options     SpecialTopicOption[]
+  answers     SpecialTopicAnswer[]
+
+  @@index([topicId, archivedAt, order])
+  @@map("special_topic_questions")
+}
+
+model SpecialTopicOption {
+  id         String               @id @default(uuid())
+  questionId String
+  content    String
+  order      Int                  @default(0)
+  isCorrect  Boolean              @default(false)
+  archivedAt DateTime?            @db.Timestamptz(6)
+  createdAt  DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime             @updatedAt @db.Timestamptz(6)
+  question   SpecialTopicQuestion @relation(fields: [questionId], references: [id])
+  answers    SpecialTopicAnswer[]
+
+  @@index([questionId, archivedAt, order])
+  @@map("special_topic_options")
+}
+
+model SpecialTopicParticipant {
+  id                     String                @id @default(uuid())
+  topicId                String
+  departmentId           String
+  fullName               String                @db.VarChar(100)
+  normalizedName         String                @db.VarChar(100)
+  departmentNameSnapshot String                @db.VarChar(255)
+  accessTokenHash        String                @unique @db.VarChar(64)
+  consentAcceptedAt      DateTime              @db.Timestamptz(6)
+  createdAt              DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime              @updatedAt @db.Timestamptz(6)
+  topic                  SpecialTopic          @relation(fields: [topicId], references: [id])
+  department             Department            @relation(fields: [departmentId], references: [id])
+  attempts               SpecialTopicAttempt[]
+
+  @@index([topicId, departmentId, normalizedName])
+  @@index([createdAt(sort: Desc)])
+  @@map("special_topic_participants")
+}
+
+model SpecialTopicAttempt {
+  id              String                    @id @default(uuid())
+  topicId         String
+  participantId   String
+  clientAttemptId String                    @unique @db.VarChar(64)
+  topicVersion    Int
+  score           Int                       @default(0)
+  maxScore        Int                       @default(0)
+  timeTaken       Int                       @default(0)
+  status          SpecialTopicAttemptStatus @default(IN_PROGRESS)
+  startedAt       DateTime                  @default(now()) @db.Timestamptz(6)
+  submittedAt     DateTime?                 @db.Timestamptz(6)
+  topic           SpecialTopic              @relation(fields: [topicId], references: [id])
+  participant     SpecialTopicParticipant   @relation(fields: [participantId], references: [id])
+  answers         SpecialTopicAnswer[]
+
+  @@index([topicId, status, submittedAt])
+  @@index([participantId, startedAt(sort: Desc)])
+  @@index([topicId, score(sort: Desc), timeTaken, submittedAt])
+  @@map("special_topic_attempts")
+}
+
+model SpecialTopicAnswer {
+  id                    String               @id @default(uuid())
+  attemptId             String
+  questionId            String
+  selectedOptionId      String?
+  isCorrect             Boolean              @default(false)
+  pointsAwarded         Int                  @default(0)
+  questionContent       String
+  selectedOptionContent String?
+  correctOptionContent  String?
+  explanation           String?
+  createdAt             DateTime             @default(now()) @db.Timestamptz(6)
+  attempt               SpecialTopicAttempt  @relation(fields: [attemptId], references: [id])
+  question              SpecialTopicQuestion @relation(fields: [questionId], references: [id])
+  selectedOption        SpecialTopicOption?  @relation(fields: [selectedOptionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@map("special_topic_answers")
+}
+
 model QuizTopic {
   id          String    @id @default(uuid())
   slug        String    @unique @db.VarChar(120)
@@ -187,20 +326,20 @@ model QuizTopic {
 }
 
 model QuizSet {
-  id          String        @id @default(uuid())
+  id          String         @id @default(uuid())
   topicId     String
-  title       String        @db.VarChar(255)
+  title       String         @db.VarChar(255)
   description String?
   timeLimit   Int
-  status      QuizSetStatus @default(DRAFT)
-  version     Int           @default(1)
-  order       Int           @default(0)
-  publishedAt DateTime?     @db.Timestamptz(6)
-  closedAt    DateTime?     @db.Timestamptz(6)
-  archivedAt  DateTime?     @db.Timestamptz(6)
-  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
-  topic       QuizTopic     @relation(fields: [topicId], references: [id])
+  status      QuizSetStatus  @default(DRAFT)
+  version     Int            @default(1)
+  order       Int            @default(0)
+  publishedAt DateTime?      @db.Timestamptz(6)
+  closedAt    DateTime?      @db.Timestamptz(6)
+  archivedAt  DateTime?      @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(6)
+  topic       QuizTopic      @relation(fields: [topicId], references: [id])
   questions   QuizQuestion[]
   attempts    QuizAttempt[]
 
@@ -209,17 +348,17 @@ model QuizSet {
 }
 
 model QuizQuestion {
-  id          String       @id @default(uuid())
+  id          String              @id @default(uuid())
   quizSetId   String
   content     String
-  type        QuestionType @default(MULTIPLE_CHOICE)
-  points      Int          @default(10)
-  order       Int          @default(0)
+  type        QuestionType        @default(MULTIPLE_CHOICE)
+  points      Int                 @default(10)
+  order       Int                 @default(0)
   explanation String?
-  archivedAt  DateTime?    @db.Timestamptz(6)
-  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
-  quizSet     QuizSet      @relation(fields: [quizSetId], references: [id])
+  archivedAt  DateTime?           @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(6)
+  quizSet     QuizSet             @relation(fields: [quizSetId], references: [id])
   options     QuizOption[]
   answers     QuizAttemptAnswer[]
 
@@ -228,16 +367,16 @@ model QuizQuestion {
 }
 
 model QuizOption {
-  id          String              @id @default(uuid())
-  questionId  String
-  content     String
-  order       Int                 @default(0)
-  isCorrect   Boolean             @default(false)
-  archivedAt  DateTime?           @db.Timestamptz(6)
-  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime            @updatedAt @db.Timestamptz(6)
-  question    QuizQuestion        @relation(fields: [questionId], references: [id])
-  answers     QuizAttemptAnswer[]
+  id         String              @id @default(uuid())
+  questionId String
+  content    String
+  order      Int                 @default(0)
+  isCorrect  Boolean             @default(false)
+  archivedAt DateTime?           @db.Timestamptz(6)
+  createdAt  DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime            @updatedAt @db.Timestamptz(6)
+  question   QuizQuestion        @relation(fields: [questionId], references: [id])
+  answers    QuizAttemptAnswer[]
 
   @@index([questionId, archivedAt, order])
   @@map("quiz_options")
@@ -277,9 +416,9 @@ model QuizAttemptAnswer {
   question              QuizQuestion @relation(fields: [questionId], references: [id])
   selectedOption        QuizOption?  @relation(fields: [selectedOptionId], references: [id])
 
+  @@unique([attemptId, questionId])
   @@index([attemptId])
   @@index([questionId])
-  @@unique([attemptId, questionId])
   @@map("quiz_attempt_answers")
 }
 
@@ -307,6 +446,19 @@ enum QuestionType {
 }
 
 enum QuizAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+enum SpecialTopicStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+
+enum SpecialTopicAttemptStatus {
   IN_PROGRESS
   SUBMITTED
   EXPIRED

@@ -1,8 +1,23 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
-const roots = ['src', 'admin/src', 'backend/src', 'backend/prisma', 'scripts'];
-const rootFiles = ['app-config.json', '.env.example', 'backend/.env.example'];
+const roots = [
+  'src',
+  'admin/src',
+  'backend/src',
+  'backend/prisma',
+  'cau-hoi/src',
+  'cau-hoi/scripts',
+  'scripts',
+];
+const rootFiles = [
+  'app-config.json',
+  '.env.example',
+  'admin/.env.example',
+  'backend/.env.example',
+  'cau-hoi/.env.example',
+  'cau-hoi/index.html',
+];
 const textExtensions = new Set([
   '.css',
   '.html',
@@ -27,10 +42,9 @@ function collectTextFiles(directory) {
   });
 }
 
-const files = [
-  ...rootFiles,
-  ...roots.flatMap(collectTextFiles),
-].map((file) => relative('.', file).replaceAll('\\', '/'));
+const files = [...rootFiles, ...roots.flatMap(collectTextFiles)].map((file) =>
+  relative('.', file).replaceAll('\\', '/')
+);
 
 const mojibakePatterns = [
   'Ph\u00c6\u00b0',
@@ -84,7 +98,9 @@ for (const file of files) {
   lines.forEach((line, index) => {
     const matched = mojibakePatterns.find((pattern) => line.includes(pattern));
     if (matched) {
-      failures.push(`${file}:${index + 1}: contains mojibake marker ${JSON.stringify(matched)} -> ${line.trim()}`);
+      failures.push(
+        `${file}:${index + 1}: contains mojibake marker ${JSON.stringify(matched)} -> ${line.trim()}`
+      );
     }
   });
 }

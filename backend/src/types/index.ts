@@ -19,7 +19,7 @@ export interface ApiList<T> {
 export interface ApiError {
   success: false;
   error: {
-    code: string;    // VD: "UNAUTHORIZED", "NOT_FOUND", "VALIDATION_ERROR"
+    code: string; // VD: "UNAUTHORIZED", "NOT_FOUND", "VALIDATION_ERROR"
     message: string; // Message tiếng Việt cho user
   };
 }
@@ -34,7 +34,11 @@ declare global {
         role?: string;
         sessionVersion?: number;
         mustChangePassword?: boolean;
-      }
+      };
+      specialTopicParticipant?: {
+        participantId: string;
+        topicId: string;
+      };
     }
   }
 }

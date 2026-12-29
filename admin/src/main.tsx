@@ -10,6 +10,7 @@ import {
   CheckCircle,
   ChevronDown,
   Clock,
+  ClipboardCheck,
   ClipboardList,
   Edit,
   FileQuestion,
@@ -40,7 +41,7 @@ import {
   Undo2,
   Upload,
   Users,
-  X
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -49,6 +50,7 @@ import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import './styles.css';
+import SpecialTopicManagement from './SpecialTopicManagement';
 
 const resolveApiUrl = () => {
   const configured = import.meta.env.VITE_API_URL?.trim();
@@ -61,8 +63,19 @@ const API_URL = resolveApiUrl();
 const BOOKING_NOTIFICATION_READ_KEY = 'booking_notification_read_ids';
 const FEEDBACK_NOTIFICATION_READ_KEY = 'feedback_notification_read_ids';
 
-type ApiResponse<T> = { success: true; data: T } | { success: false; error: { code: string; message: string } };
-type Topic = { id: string; title: string; slug: string; description?: string; order: number; isActive: boolean; archivedAt?: string | null; _count?: { sets: number } };
+type ApiResponse<T> =
+  | { success: true; data: T }
+  | { success: false; error: { code: string; message: string } };
+type Topic = {
+  id: string;
+  title: string;
+  slug: string;
+  description?: string;
+  order: number;
+  isActive: boolean;
+  archivedAt?: string | null;
+  _count?: { sets: number };
+};
 type QuizSetStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED' | string;
 type EventStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED' | string;
 type EventCategory = 'VAN_HOA' | 'THE_THAO' | 'HANH_CHINH' | 'LE_HOI' | 'KHAC';
@@ -87,7 +100,13 @@ type EventListResponse = {
   items: ManagedEvent[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
 };
-type BookingStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'RESCHEDULED' | 'COMPLETED' | 'CANCELLED';
+type BookingStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'REJECTED'
+  | 'RESCHEDULED'
+  | 'COMPLETED'
+  | 'CANCELLED';
 type BookingField = 'HO_TICH' | 'CU_TRU' | 'CHUNG_THUC' | 'DAT_DAI' | 'XA_HOI' | 'KHAC';
 type ManagedBooking = {
   id: string;
@@ -177,32 +196,103 @@ type Stats = {
   attemptCount: number;
   averageScore: number;
   averageTimeTaken: number;
-  leaderboard: Array<{ id: string; score: number; maxScore: number; timeTaken: number; user: { displayName: string } }>;
+  leaderboard: Array<{
+    id: string;
+    score: number;
+    maxScore: number;
+    timeTaken: number;
+    user: { displayName: string };
+  }>;
 };
-type AdminUser = { id: string; displayName: string; email: string; role: 'ADMIN' | 'SUPER_ADMIN'; status: 'ACTIVE' | 'DISABLED'; mustChangePassword: boolean; lastLoginAt?: string | null };
-type ManagedAdmin = AdminUser & { createdAt: string; updatedAt: string; createdBy?: { displayName: string; email: string } | null };
-type AdminAuditLog = { id: string; action: string; entityType: string; entityId?: string | null; metadata?: unknown; ipAddress?: string | null; createdAt: string; actor: { displayName: string; email: string } };
-type ViewMode = 'dashboard' | 'bank' | 'create' | 'guide' | 'events' | 'bookings' | 'feedbacks' | 'news' | 'procedures' | 'users' | 'admins' | 'settings';
+type AdminUser = {
+  id: string;
+  displayName: string;
+  email: string;
+  role: 'ADMIN' | 'SUPER_ADMIN';
+  status: 'ACTIVE' | 'DISABLED';
+  mustChangePassword: boolean;
+  lastLoginAt?: string | null;
+};
+type ManagedAdmin = AdminUser & {
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: { displayName: string; email: string } | null;
+};
+type AdminAuditLog = {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  metadata?: unknown;
+  ipAddress?: string | null;
+  createdAt: string;
+  actor: { displayName: string; email: string };
+};
+type ViewMode =
+  | 'dashboard'
+  | 'bank'
+  | 'create'
+  | 'special-topics'
+  | 'guide'
+  | 'events'
+  | 'bookings'
+  | 'feedbacks'
+  | 'news'
+  | 'procedures'
+  | 'users'
+  | 'admins'
+  | 'settings';
 const VIEW_CONFIG: Record<ViewMode, { title: string; section: string; label: string }> = {
   dashboard: { title: 'Tổng quan', section: 'Hệ thống', label: 'Tổng quan hệ thống' },
-  bank: { title: 'Ngân hàng câu hỏi', section: 'Kiến thức Chuyển đổi số', label: 'Quản lý câu hỏi' },
-  create: { title: 'Thêm câu hỏi mới', section: 'Kiến thức Chuyển đổi số', label: 'Thêm câu hỏi mới' },
+  bank: {
+    title: 'Ngân hàng câu hỏi',
+    section: 'Kiến thức Chuyển đổi số',
+    label: 'Quản lý câu hỏi',
+  },
+  create: {
+    title: 'Thêm câu hỏi mới',
+    section: 'Kiến thức Chuyển đổi số',
+    label: 'Thêm câu hỏi mới',
+  },
+  'special-topics': {
+    title: 'Câu hỏi chuyên đề',
+    section: 'Quản lý nội dung',
+    label: 'Câu hỏi chuyên đề',
+  },
   guide: { title: 'Hướng dẫn sử dụng', section: 'Hệ thống', label: 'Hướng dẫn sử dụng' },
   events: { title: 'Quản lý sự kiện', section: 'Quản lý nội dung', label: 'Sự kiện' },
   bookings: { title: 'Quản lý lịch hẹn', section: 'Nghiệp vụ', label: 'Lịch hẹn' },
   feedbacks: { title: 'Phản ánh, kiến nghị', section: 'Nghiệp vụ', label: 'Phản ánh, kiến nghị' },
   news: { title: 'Tin tức & Sự kiện', section: 'Quản lý nội dung', label: 'Tin tức & Sự kiện' },
-  procedures: { title: 'Thủ tục hành chính', section: 'Quản lý nội dung', label: 'Thủ tục hành chính' },
+  procedures: {
+    title: 'Thủ tục hành chính',
+    section: 'Quản lý nội dung',
+    label: 'Thủ tục hành chính',
+  },
   users: { title: 'Quản lý người dùng', section: 'Hệ thống', label: 'Người dùng' },
   admins: { title: 'Quản trị viên', section: 'Hệ thống', label: 'Quản trị viên' },
-  settings: { title: 'Cài đặt hệ thống', section: 'Hệ thống', label: 'Cài đặt' }
+  settings: { title: 'Cài đặt hệ thống', section: 'Hệ thống', label: 'Cài đặt' },
 };
 type DashboardData = {
   summary: { totalUsers: number; totalTopics: number; totalSets: number; totalAttempts: number };
   dailyAttempts: { date: string; count: number }[];
   statusDistribution: { status: string; count: number }[];
-  topUsers: { userId: string; displayName: string; avatarUrl: string | null; totalScore: number; attemptCount: number }[];
-  recentAttempts: { id: string; score: number; maxScore: number; timeTaken: number; submittedAt: string; user: { displayName: string; avatarUrl: string | null }; quizSet: { title: string } }[];
+  topUsers: {
+    userId: string;
+    displayName: string;
+    avatarUrl: string | null;
+    totalScore: number;
+    attemptCount: number;
+  }[];
+  recentAttempts: {
+    id: string;
+    score: number;
+    maxScore: number;
+    timeTaken: number;
+    submittedAt: string;
+    user: { displayName: string; avatarUrl: string | null };
+    quizSet: { title: string };
+  }[];
 };
 type NavigationMode = 'push' | 'replace';
 type QuestionDraft = {
@@ -240,8 +330,8 @@ const emptyQuestionDraft = (order = 1): QuestionDraft => ({
     { content: '', isCorrect: true },
     { content: '', isCorrect: false },
     { content: '', isCorrect: false },
-    { content: '', isCorrect: false }
-  ]
+    { content: '', isCorrect: false },
+  ],
 });
 
 const emptyEventForm = (): EventFormState => ({
@@ -255,7 +345,7 @@ const emptyEventForm = (): EventFormState => ({
   contactInfo: '',
   imageUrls: [],
   thumbnailUrl: '',
-  order: 0
+  order: 0,
 });
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -264,8 +354,8 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...options.headers
-    }
+      ...options.headers,
+    },
   });
   const json = (await res.json()) as ApiResponse<T>;
   if (!res.ok || !json.success) {
@@ -279,12 +369,12 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 async function uploadEventImages(files: File[]): Promise<string[]> {
   const formData = new FormData();
-  files.forEach(file => formData.append('files', file));
+  files.forEach((file) => formData.append('files', file));
 
   const res = await fetch(`${API_URL}/api/upload?purpose=event`, {
     method: 'POST',
     credentials: 'include',
-    body: formData
+    body: formData,
   });
   const json = (await res.json()) as ApiResponse<{ urls: string[] }>;
   if (!res.ok || !json.success) {
@@ -298,7 +388,7 @@ const statusLabel = (status: QuizSetStatus) => {
     DRAFT: 'Nháp',
     PUBLISHED: 'Hoạt động',
     CLOSED: 'Đã đóng',
-    ARCHIVED: 'Lưu trữ'
+    ARCHIVED: 'Lưu trữ',
   };
   return labels[status] || status;
 };
@@ -309,7 +399,7 @@ const eventCategoryLabel = (category: EventCategory) => {
     THE_THAO: 'Thể thao',
     HANH_CHINH: 'Hành chính',
     LE_HOI: 'Lễ hội',
-    KHAC: 'Khác'
+    KHAC: 'Khác',
   };
   return labels[category] || category;
 };
@@ -321,7 +411,7 @@ const formatDateTime = (value: string) => {
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   }).format(new Date(value));
 };
 
@@ -349,7 +439,7 @@ const getTextFromHtml = (html: string) => {
 const getImageSourcesFromHtml = (html: string) => {
   const doc = new DOMParser().parseFromString(html || '', 'text/html');
   return Array.from(doc.body.querySelectorAll('img'))
-    .map(img => img.getAttribute('src')?.trim())
+    .map((img) => img.getAttribute('src')?.trim())
     .filter((src): src is string => Boolean(src));
 };
 
@@ -366,7 +456,7 @@ function EventDescriptionEditor({
   disabled,
   onChange,
   onUploadImage,
-  showMessage
+  showMessage,
 }: {
   value: string;
   disabled?: boolean;
@@ -380,7 +470,7 @@ function EventDescriptionEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: { levels: [2, 3] }
+        heading: { levels: [2, 3] },
       }),
       Underline,
       Link.configure({
@@ -389,22 +479,22 @@ function EventDescriptionEditor({
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: {
           target: '_blank',
-          rel: 'noopener noreferrer'
-        }
+          rel: 'noopener noreferrer',
+        },
       }),
       Image.configure({
         allowBase64: false,
-        inline: false
-      })
+        inline: false,
+      }),
     ],
     content: value || '',
     editable: !disabled,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     editorProps: {
       attributes: {
-        class: 'event-rich-editor-content'
-      }
-    }
+        class: 'event-rich-editor-content',
+      },
+    },
   });
 
   useEffect(() => {
@@ -440,7 +530,7 @@ function EventDescriptionEditor({
     setUploadError('');
     try {
       const urls = await onUploadImage([file]);
-      const url = urls.find(item => item?.trim())?.trim();
+      const url = urls.find((item) => item?.trim())?.trim();
       if (!url) {
         throw new Error('Upload ảnh không trả về đường dẫn hợp lệ');
       }
@@ -458,25 +548,128 @@ function EventDescriptionEditor({
     }
   };
 
-  const buttonClass = (active = false) => active ? 'editor-tool active' : 'editor-tool';
+  const buttonClass = (active = false) => (active ? 'editor-tool active' : 'editor-tool');
 
   return (
     <div className="event-rich-editor">
       <div className="event-editor-toolbar" aria-label="Công cụ soạn thảo mô tả">
-        <button type="button" className={buttonClass(editor?.isActive('bold'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBold().run()} title="In đậm" aria-label="In đậm"><Bold size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('italic'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleItalic().run()} title="In nghiêng" aria-label="In nghiêng"><Italic size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('underline'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleUnderline().run()} title="Gạch chân" aria-label="Gạch chân"><UnderlineIcon size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('heading', { level: 2 }))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} title="Tiêu đề" aria-label="Tiêu đề"><Heading2 size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('bulletList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleBulletList().run()} title="Danh sách chấm" aria-label="Danh sách chấm"><List size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('orderedList'))} disabled={!editor || disabled} onClick={() => editor?.chain().focus().toggleOrderedList().run()} title="Danh sách số" aria-label="Danh sách số"><ListOrdered size={16} /></button>
-        <button type="button" className={buttonClass(editor?.isActive('link'))} disabled={!editor || disabled} onClick={setLink} title="Liên kết" aria-label="Liên kết"><Link2 size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || uploading} onClick={() => fileInputRef.current?.click()} title="Chèn ảnh" aria-label="Chèn ảnh"><ImageIcon size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().undo()} onClick={() => editor?.chain().focus().undo().run()} title="Hoàn tác" aria-label="Hoàn tác"><Undo2 size={16} /></button>
-        <button type="button" className="editor-tool" disabled={!editor || disabled || !editor.can().redo()} onClick={() => editor?.chain().focus().redo().run()} title="Làm lại" aria-label="Làm lại"><Redo2 size={16} /></button>
-        <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={event => { insertImage(event.target.files); event.currentTarget.value = ''; }} />
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('bold'))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleBold().run()}
+          title="In đậm"
+          aria-label="In đậm"
+        >
+          <Bold size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('italic'))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleItalic().run()}
+          title="In nghiêng"
+          aria-label="In nghiêng"
+        >
+          <Italic size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('underline'))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleUnderline().run()}
+          title="Gạch chân"
+          aria-label="Gạch chân"
+        >
+          <UnderlineIcon size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('heading', { level: 2 }))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+          title="Tiêu đề"
+          aria-label="Tiêu đề"
+        >
+          <Heading2 size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('bulletList'))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleBulletList().run()}
+          title="Danh sách chấm"
+          aria-label="Danh sách chấm"
+        >
+          <List size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('orderedList'))}
+          disabled={!editor || disabled}
+          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+          title="Danh sách số"
+          aria-label="Danh sách số"
+        >
+          <ListOrdered size={16} />
+        </button>
+        <button
+          type="button"
+          className={buttonClass(editor?.isActive('link'))}
+          disabled={!editor || disabled}
+          onClick={setLink}
+          title="Liên kết"
+          aria-label="Liên kết"
+        >
+          <Link2 size={16} />
+        </button>
+        <button
+          type="button"
+          className="editor-tool"
+          disabled={!editor || disabled || uploading}
+          onClick={() => fileInputRef.current?.click()}
+          title="Chèn ảnh"
+          aria-label="Chèn ảnh"
+        >
+          <ImageIcon size={16} />
+        </button>
+        <button
+          type="button"
+          className="editor-tool"
+          disabled={!editor || disabled || !editor.can().undo()}
+          onClick={() => editor?.chain().focus().undo().run()}
+          title="Hoàn tác"
+          aria-label="Hoàn tác"
+        >
+          <Undo2 size={16} />
+        </button>
+        <button
+          type="button"
+          className="editor-tool"
+          disabled={!editor || disabled || !editor.can().redo()}
+          onClick={() => editor?.chain().focus().redo().run()}
+          title="Làm lại"
+          aria-label="Làm lại"
+        >
+          <Redo2 size={16} />
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            insertImage(event.target.files);
+            event.currentTarget.value = '';
+          }}
+        />
       </div>
       <EditorContent editor={editor} />
-      <p className="editor-help">{uploading ? 'Đang tải ảnh...' : 'Nhập mô tả như văn bản thường, dùng thanh công cụ để định dạng.'}</p>
+      <p className="editor-help">
+        {uploading
+          ? 'Đang tải ảnh...'
+          : 'Nhập mô tả như văn bản thường, dùng thanh công cụ để định dạng.'}
+      </p>
       {uploadError && <p className="editor-error">{uploadError}</p>}
     </div>
   );
@@ -487,6 +680,7 @@ const getViewFromLocation = (): ViewMode => {
   if (v === 'create') return 'create';
   if (v === 'guide') return 'guide';
   if (v === 'bank') return 'bank';
+  if (v === 'special-topics') return 'special-topics';
   if (v === 'events') return 'events';
   if (v === 'bookings') return 'bookings';
   if (v === 'feedbacks') return 'feedbacks';
@@ -547,7 +741,7 @@ function Login({ onLogin }: { onLogin: (user: AdminUser) => void }) {
     try {
       const data = await api<{ user: AdminUser }>('/api/auth/admin/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, password }),
       });
       onLogin(data.user);
     } catch (err: unknown) {
@@ -568,14 +762,26 @@ function Login({ onLogin }: { onLogin: (user: AdminUser) => void }) {
         </div>
         <label>
           Email
-          <input value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" />
+          <input
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            type="email"
+            autoComplete="email"
+          />
         </label>
         <label>
           Mật khẩu
-          <input value={password} onChange={event => setPassword(event.target.value)} type="password" autoComplete="current-password" />
+          <input
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            type="password"
+            autoComplete="current-password"
+          />
         </label>
         {error && <Notice tone="error" message={error} />}
-        <button type="submit" className="primary-button">Đăng nhập</button>
+        <button type="submit" className="primary-button">
+          Đăng nhập
+        </button>
       </form>
     </main>
   );
@@ -588,7 +794,10 @@ function ChangePassword({ onChanged }: { onChanged: () => void }) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      await api('/api/auth/admin/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+      await api('/api/auth/admin/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đổi mật khẩu');
@@ -598,12 +807,36 @@ function ChangePassword({ onChanged }: { onChanged: () => void }) {
     <main className="login-shell">
       <form className="login-card glass-card" onSubmit={submit}>
         <Shield size={40} />
-        <div><p className="eyebrow">Bảo mật tài khoản</p><h1>Đổi mật khẩu bắt buộc</h1></div>
-        <p className="muted">Mật khẩu mới cần ít nhất 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
-        <label>Mật khẩu hiện tại<input type="password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
-        <label>Mật khẩu mới<input type="password" required minLength={12} value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+        <div>
+          <p className="eyebrow">Bảo mật tài khoản</p>
+          <h1>Đổi mật khẩu bắt buộc</h1>
+        </div>
+        <p className="muted">
+          Mật khẩu mới cần ít nhất 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+        </p>
+        <label>
+          Mật khẩu hiện tại
+          <input
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+        </label>
+        <label>
+          Mật khẩu mới
+          <input
+            type="password"
+            required
+            minLength={12}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </label>
         {error && <Notice tone="error" message={error} />}
-        <button className="primary-button" type="submit">Đổi mật khẩu</button>
+        <button className="primary-button" type="submit">
+          Đổi mật khẩu
+        </button>
       </form>
     </main>
   );
@@ -614,15 +847,30 @@ function App() {
   const [loadingSession, setLoadingSession] = useState(true);
   const loadMe = useCallback(() => api<AdminUser>('/api/auth/admin/me').then(setUser), []);
   useEffect(() => {
-    loadMe().catch(() => setUser(null)).finally(() => setLoadingSession(false));
+    loadMe()
+      .catch(() => setUser(null))
+      .finally(() => setLoadingSession(false));
     const clear = () => setUser(null);
     window.addEventListener('admin-session-invalid', clear);
     return () => window.removeEventListener('admin-session-invalid', clear);
   }, [loadMe]);
-  if (loadingSession) return <main className="login-shell"><div className="login-card glass-card">Đang kiểm tra phiên đăng nhập...</div></main>;
+  if (loadingSession)
+    return (
+      <main className="login-shell">
+        <div className="login-card glass-card">Đang kiểm tra phiên đăng nhập...</div>
+      </main>
+    );
   if (!user) return <Login onLogin={setUser} />;
-  if (user.mustChangePassword) return <ChangePassword onChanged={() => loadMe().catch(() => setUser(null))} />;
-  return <Dashboard user={user} onLogout={() => api('/api/auth/admin/logout', { method: 'POST' }).finally(() => setUser(null))} />;
+  if (user.mustChangePassword)
+    return <ChangePassword onChanged={() => loadMe().catch(() => setUser(null))} />;
+  return (
+    <Dashboard
+      user={user}
+      onLogout={() =>
+        api('/api/auth/admin/logout', { method: 'POST' }).finally(() => setUser(null))
+      }
+    />
+  );
 }
 
 function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
@@ -638,37 +886,73 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'info' | 'error'>('info');
   const [loading, setLoading] = useState(false);
-  const [modalState, setModalState] = useState<{ type: 'TOPIC_CREATE' | 'TOPIC_EDIT' | 'SET_CREATE' | 'SET_EDIT' | 'SET_PUBLISH' | 'SET_CLOSE' | 'SET_CLONE' | null; payload?: any }>({ type: null });
-  const [modalForm, setModalForm] = useState({ title: '', description: '', timeLimit: 300, order: 0, setId: '' });
+  const [modalState, setModalState] = useState<{
+    type:
+      | 'TOPIC_CREATE'
+      | 'TOPIC_EDIT'
+      | 'SET_CREATE'
+      | 'SET_EDIT'
+      | 'SET_PUBLISH'
+      | 'SET_CLOSE'
+      | 'SET_CLONE'
+      | null;
+    payload?: any;
+  }>({ type: null });
+  const [modalForm, setModalForm] = useState({
+    title: '',
+    description: '',
+    timeLimit: 300,
+    order: 0,
+    setId: '',
+  });
   const [stats, setStats] = useState<Stats | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [dashboardRange, setDashboardRange] = useState({ start: '', end: '' });
-  const [bookingSummary, setBookingSummary] = useState<BookingSummary>({ total: 0, pendingCount: 0, byStatus: {} });
+  const [bookingSummary, setBookingSummary] = useState<BookingSummary>({
+    total: 0,
+    pendingCount: 0,
+    byStatus: {},
+  });
   const [bookingNotifications, setBookingNotifications] = useState<ManagedBooking[]>([]);
-  const [readBookingNotificationIds, setReadBookingNotificationIds] = useState<string[]>(() => loadReadBookingNotificationIds());
-  const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary>({ total: 0, pendingCount: 0, byStatus: {}, byType: {} });
+  const [readBookingNotificationIds, setReadBookingNotificationIds] = useState<string[]>(() =>
+    loadReadBookingNotificationIds()
+  );
+  const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary>({
+    total: 0,
+    pendingCount: 0,
+    byStatus: {},
+    byType: {},
+  });
   const [feedbackNotifications, setFeedbackNotifications] = useState<ManagedFeedback[]>([]);
-  const [readFeedbackNotificationIds, setReadFeedbackNotificationIds] = useState<string[]>(() => loadReadFeedbackNotificationIds());
+  const [readFeedbackNotificationIds, setReadFeedbackNotificationIds] = useState<string[]>(() =>
+    loadReadFeedbackNotificationIds()
+  );
 
-  const selectedSet = useMemo(() => sets.find(item => item.id === selectedSetId), [sets, selectedSetId]);
+  const selectedSet = useMemo(
+    () => sets.find((item) => item.id === selectedSetId),
+    [sets, selectedSetId]
+  );
   const filteredSets = useMemo(
-    () => sets.filter(set => setStatusFilter === 'ALL' || set.status === setStatusFilter),
+    () => sets.filter((set) => setStatusFilter === 'ALL' || set.status === setStatusFilter),
     [sets, setStatusFilter]
   );
   const filteredQuestions = useMemo(() => {
     const query = questionSearch.trim().toLowerCase();
     if (!query) return questions;
-    return questions.filter(question =>
-      question.content.toLowerCase().includes(query) ||
-      question.options.some(option => option.content.toLowerCase().includes(query))
+    return questions.filter(
+      (question) =>
+        question.content.toLowerCase().includes(query) ||
+        question.options.some((option) => option.content.toLowerCase().includes(query))
     );
   }, [questionSearch, questions]);
   const unreadBookingCount = useMemo(
-    () => bookingNotifications.filter(item => !readBookingNotificationIds.includes(item.id)).length,
+    () =>
+      bookingNotifications.filter((item) => !readBookingNotificationIds.includes(item.id)).length,
     [bookingNotifications, readBookingNotificationIds]
   );
   const unreadFeedbackCount = useMemo(
-    () => feedbackNotifications.filter(item => !readFeedbackNotificationIds.includes(item.id)).length,
+    () =>
+      feedbackNotifications.filter((item) => !readFeedbackNotificationIds.includes(item.id)).length,
     [feedbackNotifications, readFeedbackNotificationIds]
   );
   const isQuizView = ['bank', 'create'].includes(view);
@@ -676,10 +960,30 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   const dashboardStats = useMemo(() => {
     const totalQuestions = sets.reduce((sum, set) => sum + (set._count?.questions || 0), 0);
     return [
-      { label: 'Tổng câu hỏi', value: totalQuestions.toLocaleString('vi-VN'), icon: FileQuestion, accent: 'blue' },
-      { label: 'Hoạt động', value: sets.filter(set => set.status === 'PUBLISHED').length.toLocaleString('vi-VN'), icon: CheckCircle, accent: 'green' },
-      { label: 'Bản nháp', value: sets.filter(set => set.status === 'DRAFT').length.toLocaleString('vi-VN'), icon: ClipboardList, accent: 'purple' },
-      { label: 'Đã đóng', value: sets.filter(set => set.status === 'CLOSED').length.toLocaleString('vi-VN'), icon: Shield, accent: 'orange' }
+      {
+        label: 'Tổng câu hỏi',
+        value: totalQuestions.toLocaleString('vi-VN'),
+        icon: FileQuestion,
+        accent: 'blue',
+      },
+      {
+        label: 'Hoạt động',
+        value: sets.filter((set) => set.status === 'PUBLISHED').length.toLocaleString('vi-VN'),
+        icon: CheckCircle,
+        accent: 'green',
+      },
+      {
+        label: 'Bản nháp',
+        value: sets.filter((set) => set.status === 'DRAFT').length.toLocaleString('vi-VN'),
+        icon: ClipboardList,
+        accent: 'purple',
+      },
+      {
+        label: 'Đã đóng',
+        value: sets.filter((set) => set.status === 'CLOSED').length.toLocaleString('vi-VN'),
+        icon: Shield,
+        accent: 'orange',
+      },
     ] as const;
   }, [sets]);
 
@@ -689,12 +993,18 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   }, []);
 
   const applyBookingSummary = useCallback((nextSummary: BookingSummary) => {
-    setBookingSummary(prev => {
+    setBookingSummary((prev) => {
       const keys = new Set([...Object.keys(prev.byStatus), ...Object.keys(nextSummary.byStatus)]);
-      const sameStatusCounts = Array.from(keys).every(key =>
-        (prev.byStatus[key as BookingStatus] || 0) === (nextSummary.byStatus[key as BookingStatus] || 0)
+      const sameStatusCounts = Array.from(keys).every(
+        (key) =>
+          (prev.byStatus[key as BookingStatus] || 0) ===
+          (nextSummary.byStatus[key as BookingStatus] || 0)
       );
-      if (prev.total === nextSummary.total && prev.pendingCount === nextSummary.pendingCount && sameStatusCounts) {
+      if (
+        prev.total === nextSummary.total &&
+        prev.pendingCount === nextSummary.pendingCount &&
+        sameStatusCounts
+      ) {
         return prev;
       }
       return nextSummary;
@@ -702,24 +1012,39 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   }, []);
 
   const applyBookingNotifications = useCallback((nextItems: ManagedBooking[]) => {
-    setBookingNotifications(prev => {
-      const prevSignature = prev.map(item => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`).join('|');
-      const nextSignature = nextItems.map(item => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`).join('|');
+    setBookingNotifications((prev) => {
+      const prevSignature = prev
+        .map((item) => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`)
+        .join('|');
+      const nextSignature = nextItems
+        .map((item) => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`)
+        .join('|');
       return prevSignature === nextSignature ? prev : nextItems;
     });
   }, []);
 
   const applyFeedbackSummary = useCallback((nextSummary: FeedbackSummary) => {
-    setFeedbackSummary(prev => {
-      const statusKeys = new Set([...Object.keys(prev.byStatus), ...Object.keys(nextSummary.byStatus)]);
+    setFeedbackSummary((prev) => {
+      const statusKeys = new Set([
+        ...Object.keys(prev.byStatus),
+        ...Object.keys(nextSummary.byStatus),
+      ]);
       const typeKeys = new Set([...Object.keys(prev.byType), ...Object.keys(nextSummary.byType)]);
-      const sameStatusCounts = Array.from(statusKeys).every(key =>
-        (prev.byStatus[key as FeedbackStatus] || 0) === (nextSummary.byStatus[key as FeedbackStatus] || 0)
+      const sameStatusCounts = Array.from(statusKeys).every(
+        (key) =>
+          (prev.byStatus[key as FeedbackStatus] || 0) ===
+          (nextSummary.byStatus[key as FeedbackStatus] || 0)
       );
-      const sameTypeCounts = Array.from(typeKeys).every(key =>
-        (prev.byType[key as FeedbackType] || 0) === (nextSummary.byType[key as FeedbackType] || 0)
+      const sameTypeCounts = Array.from(typeKeys).every(
+        (key) =>
+          (prev.byType[key as FeedbackType] || 0) === (nextSummary.byType[key as FeedbackType] || 0)
       );
-      if (prev.total === nextSummary.total && prev.pendingCount === nextSummary.pendingCount && sameStatusCounts && sameTypeCounts) {
+      if (
+        prev.total === nextSummary.total &&
+        prev.pendingCount === nextSummary.pendingCount &&
+        sameStatusCounts &&
+        sameTypeCounts
+      ) {
         return prev;
       }
       return nextSummary;
@@ -727,15 +1052,19 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   }, []);
 
   const applyFeedbackNotifications = useCallback((nextItems: ManagedFeedback[]) => {
-    setFeedbackNotifications(prev => {
-      const prevSignature = prev.map(item => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`).join('|');
-      const nextSignature = nextItems.map(item => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`).join('|');
+    setFeedbackNotifications((prev) => {
+      const prevSignature = prev
+        .map((item) => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`)
+        .join('|');
+      const nextSignature = nextItems
+        .map((item) => `${item.id}:${item.status}:${item.updatedAt || item.createdAt}`)
+        .join('|');
       return prevSignature === nextSignature ? prev : nextItems;
     });
   }, []);
 
   const markBookingNotificationRead = useCallback((bookingId: string) => {
-    setReadBookingNotificationIds(prev => {
+    setReadBookingNotificationIds((prev) => {
       if (prev.includes(bookingId)) return prev;
       const next = [...prev, bookingId];
       saveBookingNotificationIds(next);
@@ -744,7 +1073,7 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
   }, []);
 
   const markFeedbackNotificationRead = useCallback((feedbackId: string) => {
-    setReadFeedbackNotificationIds(prev => {
+    setReadFeedbackNotificationIds((prev) => {
       if (prev.includes(feedbackId)) return prev;
       const next = [...prev, feedbackId];
       saveFeedbackNotificationIds(next);
@@ -836,31 +1165,52 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
 
   useEffect(() => {
     if (!isQuizView) return;
-    Promise.all([loadTopics(), loadArchivedTopics()]).catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải dữ liệu', 'error'));
+    Promise.all([loadTopics(), loadArchivedTopics()]).catch((err) =>
+      showMessage(err instanceof Error ? err.message : 'Không thể tải dữ liệu', 'error')
+    );
   }, [isQuizView]);
 
   useEffect(() => {
-    const loadHeader = () => Promise.all([
-      view === 'bookings' ? loadBookingNotifications() : Promise.all([loadBookingSummary(), loadBookingNotifications()]),
-      view === 'feedbacks' ? loadFeedbackNotifications() : Promise.all([loadFeedbackSummary(), loadFeedbackNotifications()])
-    ]);
+    const loadHeader = () =>
+      Promise.all([
+        view === 'bookings'
+          ? loadBookingNotifications()
+          : Promise.all([loadBookingSummary(), loadBookingNotifications()]),
+        view === 'feedbacks'
+          ? loadFeedbackNotifications()
+          : Promise.all([loadFeedbackSummary(), loadFeedbackNotifications()]),
+      ]);
 
-    loadHeader().catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải thông báo', 'error'));
+    loadHeader().catch((err) =>
+      showMessage(err instanceof Error ? err.message : 'Không thể tải thông báo', 'error')
+    );
     const timer = window.setInterval(() => {
       if (!document.hidden) loadHeader().catch(() => undefined);
     }, 60000);
     return () => window.clearInterval(timer);
-  }, [loadBookingNotifications, loadBookingSummary, loadFeedbackNotifications, loadFeedbackSummary, showMessage, view]);
+  }, [
+    loadBookingNotifications,
+    loadBookingSummary,
+    loadFeedbackNotifications,
+    loadFeedbackSummary,
+    showMessage,
+    view,
+  ]);
 
   useEffect(() => {
     if (view === 'dashboard') {
       const params = new URLSearchParams();
       if (dashboardRange.start) params.set('startDate', dashboardRange.start);
       if (dashboardRange.end) params.set('endDate', dashboardRange.end);
-      
+
       api<DashboardData>(`/api/admin/quiz/dashboard?${params.toString()}`)
         .then(setDashboardData)
-        .catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải dữ liệu tổng quan', 'error'));
+        .catch((err) =>
+          showMessage(
+            err instanceof Error ? err.message : 'Không thể tải dữ liệu tổng quan',
+            'error'
+          )
+        );
     }
   }, [view, dashboardRange]);
 
@@ -868,25 +1218,37 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
     const handlePopState = () => {
       setView(getViewFromLocation());
     };
-    window.history.replaceState({ adminView: getViewFromLocation() }, '', `${window.location.pathname}${window.location.search}${window.location.hash}`);
+    window.history.replaceState(
+      { adminView: getViewFromLocation() },
+      '',
+      `${window.location.pathname}${window.location.search}${window.location.hash}`
+    );
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
     if (!isQuizView) return;
-    loadSets(selectedTopicId).catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải bộ câu hỏi', 'error'));
+    loadSets(selectedTopicId).catch((err) =>
+      showMessage(err instanceof Error ? err.message : 'Không thể tải bộ câu hỏi', 'error')
+    );
   }, [isQuizView, selectedTopicId]);
 
   useEffect(() => {
-    const nextSetId = filteredSets.some(set => set.id === selectedSetId) ? selectedSetId : filteredSets[0]?.id || '';
+    const nextSetId = filteredSets.some((set) => set.id === selectedSetId)
+      ? selectedSetId
+      : filteredSets[0]?.id || '';
     if (nextSetId !== selectedSetId) setSelectedSetId(nextSetId);
   }, [filteredSets, selectedSetId]);
 
   useEffect(() => {
     if (!isQuizView) return;
-    loadQuestions(selectedSetId).catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải câu hỏi', 'error'));
-    loadStats(selectedSetId).catch(err => showMessage(err instanceof Error ? err.message : 'Không thể tải thống kê', 'error'));
+    loadQuestions(selectedSetId).catch((err) =>
+      showMessage(err instanceof Error ? err.message : 'Không thể tải câu hỏi', 'error')
+    );
+    loadStats(selectedSetId).catch((err) =>
+      showMessage(err instanceof Error ? err.message : 'Không thể tải thống kê', 'error')
+    );
   }, [isQuizView, selectedSetId]);
 
   const action = async (fn: () => Promise<unknown>, successMessage?: string) => {
@@ -900,13 +1262,23 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
     }
   };
 
-  const openModal = (type: 'TOPIC_CREATE' | 'TOPIC_EDIT' | 'SET_CREATE' | 'SET_EDIT' | 'SET_PUBLISH' | 'SET_CLOSE' | 'SET_CLONE', payload?: any) => {
+  const openModal = (
+    type:
+      | 'TOPIC_CREATE'
+      | 'TOPIC_EDIT'
+      | 'SET_CREATE'
+      | 'SET_EDIT'
+      | 'SET_PUBLISH'
+      | 'SET_CLOSE'
+      | 'SET_CLONE',
+    payload?: any
+  ) => {
     setModalForm({
       title: payload?.title || '',
       description: payload?.description || '',
       timeLimit: payload?.timeLimit || 300,
       order: payload?.order || 0,
-      setId: selectedSetId || (sets[0]?.id || '')
+      setId: selectedSetId || sets[0]?.id || '',
     });
     setModalState({ type, payload });
   };
@@ -921,14 +1293,45 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
     }
     await action(async () => {
       if (modalState.type === 'TOPIC_CREATE') {
-        await api('/api/admin/quiz/topics', { method: 'POST', body: JSON.stringify({ title: modalForm.title, description: modalForm.description, order: modalForm.order }) });
+        await api('/api/admin/quiz/topics', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: modalForm.title,
+            description: modalForm.description,
+            order: modalForm.order,
+          }),
+        });
       } else if (modalState.type === 'TOPIC_EDIT') {
-        await api(`/api/admin/quiz/topics/${modalState.payload.id}`, { method: 'PATCH', body: JSON.stringify({ title: modalForm.title, description: modalForm.description, order: modalForm.order }) });
+        await api(`/api/admin/quiz/topics/${modalState.payload.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: modalForm.title,
+            description: modalForm.description,
+            order: modalForm.order,
+          }),
+        });
       } else if (modalState.type === 'SET_CREATE') {
-        const created = await api<QuizSet>('/api/admin/quiz/sets', { method: 'POST', body: JSON.stringify({ title: modalForm.title, description: modalForm.description, timeLimit: modalForm.timeLimit, order: modalForm.order, topicId: selectedTopicId }) });
+        const created = await api<QuizSet>('/api/admin/quiz/sets', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: modalForm.title,
+            description: modalForm.description,
+            timeLimit: modalForm.timeLimit,
+            order: modalForm.order,
+            topicId: selectedTopicId,
+          }),
+        });
         setSelectedSetId(created.id);
       } else if (modalState.type === 'SET_EDIT') {
-        await api(`/api/admin/quiz/sets/${modalState.payload.id}`, { method: 'PATCH', body: JSON.stringify({ title: modalForm.title, description: modalForm.description, timeLimit: modalForm.timeLimit, order: modalForm.order }) });
+        await api(`/api/admin/quiz/sets/${modalState.payload.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: modalForm.title,
+            description: modalForm.description,
+            timeLimit: modalForm.timeLimit,
+            order: modalForm.order,
+          }),
+        });
       } else if (modalState.type === 'SET_PUBLISH') {
         if (!modalForm.setId) throw new Error('Vui lòng chọn bộ câu hỏi');
         await api(`/api/admin/quiz/sets/${modalForm.setId}/publish`, { method: 'POST' });
@@ -948,8 +1351,8 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
       showMessage('Vui lòng tạo hoặc chọn bộ câu hỏi trước khi lưu.', 'error');
       return;
     }
-    const hasEmptyOption = draftQuestions.some(q => q.options.some(opt => !opt.content.trim()));
-    const hasEmptyContent = draftQuestions.some(q => !q.content.trim());
+    const hasEmptyOption = draftQuestions.some((q) => q.options.some((opt) => !opt.content.trim()));
+    const hasEmptyContent = draftQuestions.some((q) => !q.content.trim());
     if (hasEmptyContent || hasEmptyOption) {
       showMessage('Nhập đầy đủ nội dung câu hỏi và các đáp án', 'error');
       return;
@@ -957,7 +1360,7 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
     await action(async () => {
       await api(`/api/admin/quiz/sets/${selectedSetId}/questions/batch`, {
         method: 'POST',
-        body: JSON.stringify({ questions: draftQuestions, deletedIds })
+        body: JSON.stringify({ questions: draftQuestions, deletedIds }),
       });
       navigateView('bank', 'replace');
     }, 'Đã lưu tất cả câu hỏi');
@@ -995,67 +1398,117 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
       onReloadFeedbackNotifications={loadFeedbackNotifications}
     >
       {message && <Notice tone={messageTone} message={message} onClose={() => setMessage('')} />}
-      
-      <Modal isOpen={modalState.type !== null} onClose={closeModal} title={
-        modalState.type === 'TOPIC_CREATE' ? 'Thêm chủ đề mới' :
-        modalState.type === 'TOPIC_EDIT' ? 'Cập nhật chủ đề' :
-        modalState.type === 'SET_CREATE' ? 'Thêm bộ câu hỏi mới' :
-        modalState.type === 'SET_EDIT' ? 'Cập nhật bộ câu hỏi' :
-        modalState.type === 'SET_PUBLISH' ? 'Xuất bản bộ câu hỏi' :
-        modalState.type === 'SET_CLOSE' ? 'Đóng bộ câu hỏi' :
-        'Tạo bản sao bộ câu hỏi'
-      }>
+
+      <Modal
+        isOpen={modalState.type !== null}
+        onClose={closeModal}
+        title={
+          modalState.type === 'TOPIC_CREATE'
+            ? 'Thêm chủ đề mới'
+            : modalState.type === 'TOPIC_EDIT'
+              ? 'Cập nhật chủ đề'
+              : modalState.type === 'SET_CREATE'
+                ? 'Thêm bộ câu hỏi mới'
+                : modalState.type === 'SET_EDIT'
+                  ? 'Cập nhật bộ câu hỏi'
+                  : modalState.type === 'SET_PUBLISH'
+                    ? 'Xuất bản bộ câu hỏi'
+                    : modalState.type === 'SET_CLOSE'
+                      ? 'Đóng bộ câu hỏi'
+                      : 'Tạo bản sao bộ câu hỏi'
+        }
+      >
         <form className="stack-form" onSubmit={submitModal}>
-          {modalState.type && ['SET_PUBLISH', 'SET_CLOSE', 'SET_CLONE'].includes(modalState.type) ? (
+          {modalState.type &&
+          ['SET_PUBLISH', 'SET_CLOSE', 'SET_CLONE'].includes(modalState.type) ? (
             <>
               <p style={{ marginBottom: '16px' }}>
-                {modalState.type === 'SET_PUBLISH' ? 'Bộ câu hỏi này sẽ được công khai để mọi người có thể tham gia.' :
-                 modalState.type === 'SET_CLOSE' ? 'Bộ câu hỏi này sẽ bị đóng và không ai có thể làm tiếp.' :
-                 'Tạo một bản sao của bộ câu hỏi này để tiếp tục chỉnh sửa thành một bài thi mới.'}
+                {modalState.type === 'SET_PUBLISH'
+                  ? 'Bộ câu hỏi này sẽ được công khai để mọi người có thể tham gia.'
+                  : modalState.type === 'SET_CLOSE'
+                    ? 'Bộ câu hỏi này sẽ bị đóng và không ai có thể làm tiếp.'
+                    : 'Tạo một bản sao của bộ câu hỏi này để tiếp tục chỉnh sửa thành một bài thi mới.'}
               </p>
-              <label>Chọn bộ câu hỏi
-                <Select value={modalForm.setId} onChange={v => setModalForm({ ...modalForm, setId: v })} ariaLabel="Chọn bộ">
+              <label>
+                Chọn bộ câu hỏi
+                <Select
+                  value={modalForm.setId}
+                  onChange={(v) => setModalForm({ ...modalForm, setId: v })}
+                  ariaLabel="Chọn bộ"
+                >
                   <option value="">-- Chọn một bộ câu hỏi --</option>
                   {sets
-                    .filter(set => {
-                      if (modalState.type === 'SET_PUBLISH') return set.status === 'DRAFT' || set.status === 'CLOSED';
+                    .filter((set) => {
+                      if (modalState.type === 'SET_PUBLISH')
+                        return set.status === 'DRAFT' || set.status === 'CLOSED';
                       if (modalState.type === 'SET_CLOSE') return set.status === 'PUBLISHED';
                       return true;
                     })
-                    .map(set => <option key={set.id} value={set.id}>{set.title} ({statusLabel(set.status)})</option>)}
+                    .map((set) => (
+                      <option key={set.id} value={set.id}>
+                        {set.title} ({statusLabel(set.status)})
+                      </option>
+                    ))}
                 </Select>
               </label>
             </>
           ) : (
             <>
-              <label>Tên {modalState.type?.includes('TOPIC') ? 'chủ đề' : 'bộ câu hỏi'}
-                <input required value={modalForm.title} onChange={e => setModalForm({ ...modalForm, title: e.target.value })} />
+              <label>
+                Tên {modalState.type?.includes('TOPIC') ? 'chủ đề' : 'bộ câu hỏi'}
+                <input
+                  required
+                  value={modalForm.title}
+                  onChange={(e) => setModalForm({ ...modalForm, title: e.target.value })}
+                />
               </label>
-              <label>Mô tả
-                <textarea value={modalForm.description} onChange={e => setModalForm({ ...modalForm, description: e.target.value })} />
+              <label>
+                Mô tả
+                <textarea
+                  value={modalForm.description}
+                  onChange={(e) => setModalForm({ ...modalForm, description: e.target.value })}
+                />
               </label>
               {modalState.type?.includes('SET') && (
-                <label>Thời gian làm bài (giây)
-                  <input type="number" min={30} value={modalForm.timeLimit} onChange={e => setModalForm({ ...modalForm, timeLimit: Number(e.target.value) })} />
+                <label>
+                  Thời gian làm bài (giây)
+                  <input
+                    type="number"
+                    min={30}
+                    value={modalForm.timeLimit}
+                    onChange={(e) =>
+                      setModalForm({ ...modalForm, timeLimit: Number(e.target.value) })
+                    }
+                  />
                 </label>
               )}
-              <label>Thứ tự ưu tiên
-                <input type="number" min={0} value={modalForm.order} onChange={e => setModalForm({ ...modalForm, order: Number(e.target.value) })} />
+              <label>
+                Thứ tự ưu tiên
+                <input
+                  type="number"
+                  min={0}
+                  value={modalForm.order}
+                  onChange={(e) => setModalForm({ ...modalForm, order: Number(e.target.value) })}
+                />
               </label>
             </>
           )}
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={closeModal}>Hủy</button>
-            <button type="submit" className="primary-button">Lưu lại</button>
+            <button type="button" className="secondary-button" onClick={closeModal}>
+              Hủy
+            </button>
+            <button type="submit" className="primary-button">
+              Lưu lại
+            </button>
           </div>
         </form>
       </Modal>
 
       {view === 'dashboard' ? (
-        <DashboardView 
-          data={dashboardData} 
-          range={dashboardRange} 
-          onRangeChange={setDashboardRange} 
+        <DashboardView
+          data={dashboardData}
+          range={dashboardRange}
+          onRangeChange={setDashboardRange}
         />
       ) : view === 'events' ? (
         <EventManagementView showMessage={showMessage} />
@@ -1065,6 +1518,13 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
         <FeedbackManagementView showMessage={showMessage} onSummaryChange={applyFeedbackSummary} />
       ) : view === 'admins' && user.role === 'SUPER_ADMIN' ? (
         <AdminManagementView currentUser={user} showMessage={showMessage} />
+      ) : view === 'special-topics' ? (
+        <SpecialTopicManagement
+          api={api}
+          apiUrl={API_URL}
+          role={user.role}
+          showMessage={showMessage}
+        />
       ) : ['news', 'procedures', 'users', 'settings'].includes(view) ? (
         <ComingSoonView view={view} />
       ) : view === 'bank' ? (
@@ -1086,25 +1546,49 @@ function Dashboard({ user, onLogout }: { user: AdminUser; onLogout: () => void }
           onSetChange={setSelectedSetId}
           onStatusChange={setSetStatusFilter}
           onSearchChange={setQuestionSearch}
-          onRefresh={() => refreshAll().catch(err => showMessage(err instanceof Error ? err.message : 'Không thể làm mới dữ liệu', 'error'))}
+          onRefresh={() =>
+            refreshAll().catch((err) =>
+              showMessage(err instanceof Error ? err.message : 'Không thể làm mới dữ liệu', 'error')
+            )
+          }
           onCloneSet={openCloneSetModal}
           onCloseSet={openCloseSetModal}
           onPublishSet={openPublishSetModal}
           onCreateQuestion={startCreateQuestion}
           onAddTopicClick={() => openModal('TOPIC_CREATE')}
           onAddSetClick={() => openModal('SET_CREATE')}
-          onEditTopic={topic => openModal('TOPIC_EDIT', topic)}
-          onEditSet={set => openModal('SET_EDIT', set)}
+          onEditTopic={(topic) => openModal('TOPIC_EDIT', topic)}
+          onEditSet={(set) => openModal('SET_EDIT', set)}
           onEditQuestion={startCreateQuestion}
-          onArchiveTopic={topic => action(() => api(`/api/admin/quiz/topics/${topic.id}`, { method: 'DELETE' }), 'Đã lưu trữ chủ đề')}
-          onPermanentlyDeleteArchivedTopic={topic => {
-            const confirmed = window.confirm(`Xóa vĩnh viễn chủ đề “${topic.title}”? Toàn bộ bộ câu hỏi, câu hỏi, đáp án và lịch sử làm bài liên quan sẽ bị xóa và không thể khôi phục.`);
+          onArchiveTopic={(topic) =>
+            action(
+              () => api(`/api/admin/quiz/topics/${topic.id}`, { method: 'DELETE' }),
+              'Đã lưu trữ chủ đề'
+            )
+          }
+          onPermanentlyDeleteArchivedTopic={(topic) => {
+            const confirmed = window.confirm(
+              `Xóa vĩnh viễn chủ đề “${topic.title}”? Toàn bộ bộ câu hỏi, câu hỏi, đáp án và lịch sử làm bài liên quan sẽ bị xóa và không thể khôi phục.`
+            );
             if (confirmed) {
-              void action(() => api(`/api/admin/quiz/topics/${topic.id}/permanent`, { method: 'DELETE' }), 'Đã xóa vĩnh viễn chủ đề và dữ liệu quiz liên quan');
+              void action(
+                () => api(`/api/admin/quiz/topics/${topic.id}/permanent`, { method: 'DELETE' }),
+                'Đã xóa vĩnh viễn chủ đề và dữ liệu quiz liên quan'
+              );
             }
           }}
-          onArchiveSet={set => action(() => api(`/api/admin/quiz/sets/${set.id}`, { method: 'DELETE' }), 'Đã lưu trữ bộ câu hỏi')}
-          onArchiveQuestion={question => action(() => api(`/api/admin/quiz/questions/${question.id}`, { method: 'DELETE' }), 'Đã lưu trữ câu hỏi')}
+          onArchiveSet={(set) =>
+            action(
+              () => api(`/api/admin/quiz/sets/${set.id}`, { method: 'DELETE' }),
+              'Đã lưu trữ bộ câu hỏi'
+            )
+          }
+          onArchiveQuestion={(question) =>
+            action(
+              () => api(`/api/admin/quiz/questions/${question.id}`, { method: 'DELETE' }),
+              'Đã lưu trữ câu hỏi'
+            )
+          }
         />
       ) : view === 'guide' ? (
         <UserGuideView />
@@ -1138,7 +1622,7 @@ function AdminShell({
   feedbackNotifications,
   readFeedbackNotificationIds,
   onFeedbackNotificationRead,
-  onReloadFeedbackNotifications
+  onReloadFeedbackNotifications,
 }: {
   children: React.ReactNode;
   user: AdminUser;
@@ -1168,7 +1652,10 @@ function AdminShell({
     if (!isNotificationOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (!notificationButtonRef.current?.contains(target) && !notificationPopoverRef.current?.contains(target)) {
+      if (
+        !notificationButtonRef.current?.contains(target) &&
+        !notificationPopoverRef.current?.contains(target)
+      ) {
         setIsNotificationOpen(false);
       }
     };
@@ -1188,16 +1675,29 @@ function AdminShell({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const unreadNotifications = bookingNotifications.filter(item => !readBookingNotificationIds.includes(item.id));
-  const readNotifications = bookingNotifications.filter(item => readBookingNotificationIds.includes(item.id));
-  const unreadFeedbackNotifications = feedbackNotifications.filter(item => !readFeedbackNotificationIds.includes(item.id));
-  const readFeedbackNotifications = feedbackNotifications.filter(item => readFeedbackNotificationIds.includes(item.id));
+  const unreadNotifications = bookingNotifications.filter(
+    (item) => !readBookingNotificationIds.includes(item.id)
+  );
+  const readNotifications = bookingNotifications.filter((item) =>
+    readBookingNotificationIds.includes(item.id)
+  );
+  const unreadFeedbackNotifications = feedbackNotifications.filter(
+    (item) => !readFeedbackNotificationIds.includes(item.id)
+  );
+  const readFeedbackNotifications = feedbackNotifications.filter((item) =>
+    readFeedbackNotificationIds.includes(item.id)
+  );
   const orderedBookingNotifications = [...unreadNotifications, ...readNotifications];
-  const orderedFeedbackNotifications = [...unreadFeedbackNotifications, ...readFeedbackNotifications];
+  const orderedFeedbackNotifications = [
+    ...unreadFeedbackNotifications,
+    ...readFeedbackNotifications,
+  ];
 
   const openNotifications = () => {
-    setIsNotificationOpen(open => !open);
-    Promise.all([onReloadBookingNotifications(), onReloadFeedbackNotifications()]).catch(() => undefined);
+    setIsNotificationOpen((open) => !open);
+    Promise.all([onReloadBookingNotifications(), onReloadFeedbackNotifications()]).catch(
+      () => undefined
+    );
   };
 
   const selectNotification = (bookingId: string) => {
@@ -1235,45 +1735,91 @@ function AdminShell({
             <strong>Tùng Thiện</strong>
             <span>Digital Admin</span>
           </div>
-          <button type="button" className="icon-button ghost sidebar-close" onClick={() => setIsMobileNavOpen(false)} aria-label="Đóng menu">
+          <button
+            type="button"
+            className="icon-button ghost sidebar-close"
+            onClick={() => setIsMobileNavOpen(false)}
+            aria-label="Đóng menu"
+          >
             <X size={20} />
           </button>
         </div>
 
         <nav className="sidebar-nav" aria-label="Điều hướng quản trị">
-          <button className={view === 'dashboard' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('dashboard')}><LayoutDashboard size={20} /> Tổng quan</button>
+          <button
+            className={view === 'dashboard' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('dashboard')}
+          >
+            <LayoutDashboard size={20} /> Tổng quan
+          </button>
           <p>Quản lý nội dung</p>
-          <button className={(view === 'bank' || view === 'create') ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('bank')}>
+          <button
+            className={view === 'bank' || view === 'create' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('bank')}
+          >
             <FileQuestion size={20} /> Chuyển đổi số
           </button>
-          <button className={view === 'news' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('news')}>
+          <button
+            className={view === 'special-topics' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('special-topics')}
+          >
+            <ClipboardCheck size={20} /> Câu hỏi chuyên đề
+          </button>
+          <button
+            className={view === 'news' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('news')}
+          >
             <BookOpen size={20} /> Tin tức & Sự kiện
           </button>
-          <button className={view === 'events' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('events')}>
+          <button
+            className={view === 'events' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('events')}
+          >
             <CalendarDays size={20} /> Sự kiện
           </button>
-          <button className={view === 'bookings' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('bookings')}>
+          <button
+            className={view === 'bookings' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('bookings')}
+          >
             <Clock size={20} /> Lịch hẹn
           </button>
-          <button className={view === 'feedbacks' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('feedbacks')}>
+          <button
+            className={view === 'feedbacks' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('feedbacks')}
+          >
             <MessageSquareWarning size={20} /> Phản ánh, kiến nghị
           </button>
-          <button className={view === 'procedures' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('procedures')}>
+          <button
+            className={view === 'procedures' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('procedures')}
+          >
             <ClipboardList size={20} /> Thủ tục hành chính
           </button>
           <p>Hệ thống</p>
-          <button className={view === 'guide' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('guide')}>
+          <button
+            className={view === 'guide' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('guide')}
+          >
             <HelpCircle size={20} /> Hướng dẫn sử dụng
           </button>
-          <button className={view === 'users' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('users')}>
+          <button
+            className={view === 'users' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('users')}
+          >
             <Award size={20} /> Người dùng
           </button>
           {user.role === 'SUPER_ADMIN' && (
-            <button className={view === 'admins' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('admins')}>
+            <button
+              className={view === 'admins' ? 'nav-item active' : 'nav-item'}
+              onClick={() => onNavigate('admins')}
+            >
               <Shield size={20} /> Quản trị viên
             </button>
           )}
-          <button className={view === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('settings')}>
+          <button
+            className={view === 'settings' ? 'nav-item active' : 'nav-item'}
+            onClick={() => onNavigate('settings')}
+          >
             <Settings size={20} /> Cài đặt
           </button>
         </nav>
@@ -1284,7 +1830,12 @@ function AdminShell({
             <strong>{user.displayName}</strong>
             <span>{user.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'}</span>
           </div>
-          <button className="logout-button" onClick={onLogout} title="Đăng xuất" aria-label="Đăng xuất">
+          <button
+            className="logout-button"
+            onClick={onLogout}
+            title="Đăng xuất"
+            aria-label="Đăng xuất"
+          >
             <LogOut size={18} />
           </button>
         </div>
@@ -1293,7 +1844,12 @@ function AdminShell({
       <section className="workspace">
         <header className={topbarClassName}>
           <div className="topbar-heading">
-            <button type="button" className="icon-button ghost mobile-nav-toggle" onClick={() => setIsMobileNavOpen(true)} aria-label="Mở menu điều hướng">
+            <button
+              type="button"
+              className="icon-button ghost mobile-nav-toggle"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
               <Menu size={22} />
             </button>
             <div className="topbar-title-group">
@@ -1305,7 +1861,12 @@ function AdminShell({
                     <button onClick={() => onNavigate('dashboard')}>Tổng quan</button>
                     <span>/</span>
                     <button onClick={() => onNavigate('bank')}>Quản lý câu hỏi</button>
-                    {view === 'create' && <><span>/</span><strong>Thêm câu hỏi mới</strong></>}
+                    {view === 'create' && (
+                      <>
+                        <span>/</span>
+                        <strong>Thêm câu hỏi mới</strong>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
@@ -1323,24 +1884,36 @@ function AdminShell({
           <div className={topbarActionsClassName}>
             <button
               ref={notificationButtonRef}
-              className={pendingNotificationCount > 0 ? 'icon-button notify has-alert' : 'icon-button notify'}
+              className={
+                pendingNotificationCount > 0 ? 'icon-button notify has-alert' : 'icon-button notify'
+              }
               aria-label="Thông báo"
               aria-expanded={isNotificationOpen}
               onClick={openNotifications}
               title="Thông báo chờ xử lý"
             >
               <Bell size={21} />
-              {pendingNotificationCount > 0 && <span className="notify-badge">{pendingNotificationCount > 99 ? '99+' : pendingNotificationCount}</span>}
+              {pendingNotificationCount > 0 && (
+                <span className="notify-badge">
+                  {pendingNotificationCount > 99 ? '99+' : pendingNotificationCount}
+                </span>
+              )}
             </button>
             {isNotificationOpen && (
-              <div className="notification-popover" role="dialog" aria-label="Thông báo" ref={notificationPopoverRef}>
+              <div
+                className="notification-popover"
+                role="dialog"
+                aria-label="Thông báo"
+                ref={notificationPopoverRef}
+              >
                 <div className="notification-popover-header">
                   <strong>Thông báo chờ xử lý</strong>
                   <span>{pendingNotificationCount} chưa xem</span>
                 </div>
-                {orderedBookingNotifications.length > 0 || orderedFeedbackNotifications.length > 0 ? (
+                {orderedBookingNotifications.length > 0 ||
+                orderedFeedbackNotifications.length > 0 ? (
                   <div className="notification-list">
-                    {orderedFeedbackNotifications.map(item => {
+                    {orderedFeedbackNotifications.map((item) => {
                       const isRead = readFeedbackNotificationIds.includes(item.id);
                       return (
                         <button
@@ -1351,14 +1924,18 @@ function AdminShell({
                         >
                           <span className="notification-dot" aria-hidden="true" />
                           <span className="notification-body">
-                            <strong>{item.code} - {item.user?.displayName || 'Người gửi'}</strong>
-                            <small>{feedbackTypeLabel(item.type)} · {item.title}</small>
+                            <strong>
+                              {item.code} - {item.user?.displayName || 'Người gửi'}
+                            </strong>
+                            <small>
+                              {feedbackTypeLabel(item.type)} · {item.title}
+                            </small>
                             <em>{isRead ? 'Đã xem' : 'Phản ánh mới'}</em>
                           </span>
                         </button>
                       );
                     })}
-                    {orderedBookingNotifications.map(item => {
+                    {orderedBookingNotifications.map((item) => {
                       const isRead = readBookingNotificationIds.includes(item.id);
                       return (
                         <button
@@ -1369,8 +1946,14 @@ function AdminShell({
                         >
                           <span className="notification-dot" aria-hidden="true" />
                           <span className="notification-body">
-                            <strong>{item.code} - {item.contactName || item.user?.displayName || 'Người đặt'}</strong>
-                            <small>{bookingFieldLabel(item.field)} · {formatBookingDate(item.preferredDate, item.preferredTime)}</small>
+                            <strong>
+                              {item.code} -{' '}
+                              {item.contactName || item.user?.displayName || 'Người đặt'}
+                            </strong>
+                            <small>
+                              {bookingFieldLabel(item.field)} ·{' '}
+                              {formatBookingDate(item.preferredDate, item.preferredTime)}
+                            </small>
                             <em>{isRead ? 'Đã xem' : 'Chưa xem'}</em>
                           </span>
                         </button>
@@ -1421,7 +2004,7 @@ function QuestionBankView({
   onArchiveTopic,
   onPermanentlyDeleteArchivedTopic,
   onArchiveSet,
-  onArchiveQuestion
+  onArchiveQuestion,
 }: {
   topics: Topic[];
   archivedTopics: Topic[];
@@ -1459,26 +2042,44 @@ function QuestionBankView({
     <div className="bank-layout">
       <section className="main-column">
         <div className="glass-card bank-action-bar">
-          <button className="secondary-button" onClick={onCloneSet}>Tạo bản mới</button>
-          <button className="secondary-button danger" onClick={onCloseSet}>Đóng bộ</button>
-          <button className="primary-button strong" onClick={onPublishSet}>Xuất bản</button>
-          <button className="primary-button" onClick={onCreateQuestion}><Plus size={20} /> Thêm câu hỏi</button>
+          <button className="secondary-button" onClick={onCloneSet}>
+            Tạo bản mới
+          </button>
+          <button className="secondary-button danger" onClick={onCloseSet}>
+            Đóng bộ
+          </button>
+          <button className="primary-button strong" onClick={onPublishSet}>
+            Xuất bản
+          </button>
+          <button className="primary-button" onClick={onCreateQuestion}>
+            <Plus size={20} /> Thêm câu hỏi
+          </button>
         </div>
 
         <div className="stats-grid">
-          {dashboardStats.map(stat => <StatCard key={stat.label} {...stat} />)}
+          {dashboardStats.map((stat) => (
+            <StatCard key={stat.label} {...stat} />
+          ))}
         </div>
 
         <div className="toolbar glass-card">
           <div className="search-box">
             <Search size={20} />
-            <input value={questionSearch} onChange={event => onSearchChange(event.target.value)} placeholder="Tìm kiếm câu hỏi hoặc đáp án..." />
+            <input
+              value={questionSearch}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Tìm kiếm câu hỏi hoặc đáp án..."
+            />
           </div>
           <div className="filter-group">
             <ListFilter size={20} />
             <Select value={selectedTopicId} onChange={onTopicChange} ariaLabel="Lọc chủ đề">
               <option value="">Tất cả chủ đề</option>
-              {topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title}</option>)}
+              {topics.map((topic) => (
+                <option key={topic.id} value={topic.id}>
+                  {topic.title}
+                </option>
+              ))}
             </Select>
             <Select value={setStatusFilter} onChange={onStatusChange} ariaLabel="Lọc trạng thái">
               <option value="ALL">Tất cả trạng thái</option>
@@ -1488,10 +2089,16 @@ function QuestionBankView({
             </Select>
             <Select value={selectedSetId} onChange={onSetChange} ariaLabel="Chọn bộ câu hỏi">
               {filteredSets.length === 0 && <option value="">Chưa có bộ câu hỏi</option>}
-              {filteredSets.map(set => <option key={set.id} value={set.id}>{set.title}</option>)}
+              {filteredSets.map((set) => (
+                <option key={set.id} value={set.id}>
+                  {set.title}
+                </option>
+              ))}
             </Select>
           </div>
-          <button className="text-button" onClick={onRefresh} disabled={loading}><RefreshCw size={17} /> Làm mới</button>
+          <button className="text-button" onClick={onRefresh} disabled={loading}>
+            <RefreshCw size={17} /> Làm mới
+          </button>
         </div>
 
         <section className="table-card glass-card">
@@ -1500,7 +2107,12 @@ function QuestionBankView({
               <p className="eyebrow">Quản lý câu hỏi</p>
               <h2>{selectedSet?.title || 'Chưa chọn bộ câu hỏi'}</h2>
             </div>
-            <button className="primary-button compact bank-inline-create" onClick={onCreateQuestion}><Plus size={18} /> Thêm câu hỏi</button>
+            <button
+              className="primary-button compact bank-inline-create"
+              onClick={onCreateQuestion}
+            >
+              <Plus size={18} /> Thêm câu hỏi
+            </button>
           </div>
           {selectedSet ? (
             questions.length > 0 ? (
@@ -1513,31 +2125,63 @@ function QuestionBankView({
                     <span>Trạng thái</span>
                     <span>Thao tác</span>
                   </div>
-                  {questions.map(question => (
+                  {questions.map((question) => (
                     <div className="table-row" key={question.id}>
                       <div className="question-cell">
                         <strong>{question.content}</strong>
-                        <small>ID: {question.id.slice(0, 8)} · {question.options.length} đáp án</small>
+                        <small>
+                          ID: {question.id.slice(0, 8)} · {question.options.length} đáp án
+                        </small>
                       </div>
-                      <span className="chip">{selectedSet.topic?.title || topics.find(topic => topic.id === selectedSet.topicId)?.title || 'Chưa phân loại'}</span>
+                      <span className="chip">
+                        {selectedSet.topic?.title ||
+                          topics.find((topic) => topic.id === selectedSet.topicId)?.title ||
+                          'Chưa phân loại'}
+                      </span>
                       <span>{question.points}</span>
                       <StatusBadge status={selectedSet.status} />
                       <div className="row-actions">
-                        <button className="icon-button" onClick={() => onEditQuestion(question)} aria-label="Sửa câu hỏi"><Edit size={18} /></button>
-                        <button className="icon-button danger" onClick={() => onArchiveQuestion(question)} aria-label="Lưu trữ câu hỏi"><Trash2 size={18} /></button>
+                        <button
+                          className="icon-button"
+                          onClick={() => onEditQuestion(question)}
+                          aria-label="Sửa câu hỏi"
+                        >
+                          <Edit size={18} />
+                        </button>
+                        <button
+                          className="icon-button danger"
+                          onClick={() => onArchiveQuestion(question)}
+                          aria-label="Lưu trữ câu hỏi"
+                        >
+                          <Trash2 size={18} />
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
                 <div className="table-footer">
                   <span>Hiển thị {questions.length} câu hỏi</span>
-                  <span>Lượt làm: {stats?.attemptCount || 0} · Điểm TB: {(stats?.averageScore || 0).toFixed(1)}</span>
+                  <span>
+                    Lượt làm: {stats?.attemptCount || 0} · Điểm TB:{' '}
+                    {(stats?.averageScore || 0).toFixed(1)}
+                  </span>
                 </div>
               </>
-            ) : <EmptyState title="Chưa có câu hỏi" description="Tạo câu hỏi đầu tiên cho bộ này để có thể xuất bản." actionLabel="Thêm câu hỏi" onAction={onCreateQuestion} />
-          ) : <EmptyState title="Chưa có bộ câu hỏi" description="Hãy tạo hoặc chọn một bộ câu hỏi trước khi thêm nội dung." />}
+            ) : (
+              <EmptyState
+                title="Chưa có câu hỏi"
+                description="Tạo câu hỏi đầu tiên cho bộ này để có thể xuất bản."
+                actionLabel="Thêm câu hỏi"
+                onAction={onCreateQuestion}
+              />
+            )
+          ) : (
+            <EmptyState
+              title="Chưa có bộ câu hỏi"
+              description="Hãy tạo hoặc chọn một bộ câu hỏi trước khi thêm nội dung."
+            />
+          )}
         </section>
-
       </section>
 
       <aside className="side-column">
@@ -1547,23 +2191,33 @@ function QuestionBankView({
               <p className="eyebrow">Danh mục</p>
               <h2>Chủ đề</h2>
             </div>
-            <button className="icon-button" onClick={onAddTopicClick} aria-label="Thêm chủ đề"><Plus size={18} /></button>
+            <button className="icon-button" onClick={onAddTopicClick} aria-label="Thêm chủ đề">
+              <Plus size={18} />
+            </button>
           </div>
           <div className="mini-list">
-            {topics.map(topic => (
-              <div className={topic.id === selectedTopicId ? 'mini-row selected' : 'mini-row'} key={topic.id}>
+            {topics.map((topic) => (
+              <div
+                className={topic.id === selectedTopicId ? 'mini-row selected' : 'mini-row'}
+                key={topic.id}
+              >
                 <button onClick={() => onTopicChange(topic.id)}>
                   <strong>{topic.title}</strong>
                   <span>{topic._count?.sets || 0} bộ câu hỏi</span>
                 </button>
-                <IconMenu onEdit={() => onEditTopic(topic)} onArchive={() => onArchiveTopic(topic)} />
+                <IconMenu
+                  onEdit={() => onEditTopic(topic)}
+                  onArchive={() => onArchiveTopic(topic)}
+                />
               </div>
             ))}
           </div>
           {archivedTopics.length > 0 && (
             <div className="mini-list" style={{ marginTop: '20px' }}>
-              <p className="eyebrow" style={{ margin: '0 0 8px' }}>Chủ đề đã lưu trữ</p>
-              {archivedTopics.map(topic => (
+              <p className="eyebrow" style={{ margin: '0 0 8px' }}>
+                Chủ đề đã lưu trữ
+              </p>
+              {archivedTopics.map((topic) => (
                 <div className="mini-row" key={topic.id}>
                   <div>
                     <strong>{topic.title}</strong>
@@ -1589,14 +2243,22 @@ function QuestionBankView({
               <p className="eyebrow">Bộ câu hỏi</p>
               <h2>Thiết lập nhanh</h2>
             </div>
-            <button className="icon-button" onClick={onAddSetClick} aria-label="Thêm bộ câu hỏi"><Plus size={18} /></button>
+            <button className="icon-button" onClick={onAddSetClick} aria-label="Thêm bộ câu hỏi">
+              <Plus size={18} />
+            </button>
           </div>
           <div className="mini-list">
-            {sets.map(set => (
-              <div className={set.id === selectedSetId ? 'mini-row selected' : 'mini-row'} key={set.id}>
+            {sets.map((set) => (
+              <div
+                className={set.id === selectedSetId ? 'mini-row selected' : 'mini-row'}
+                key={set.id}
+              >
                 <button onClick={() => onSetChange(set.id)}>
                   <strong>{set.title}</strong>
-                  <span>{statusLabel(set.status)} · {set._count?.questions || 0} câu · {formatSeconds(set.timeLimit)}</span>
+                  <span>
+                    {statusLabel(set.status)} · {set._count?.questions || 0} câu ·{' '}
+                    {formatSeconds(set.timeLimit)}
+                  </span>
                 </button>
                 <IconMenu onEdit={() => onEditSet(set)} onArchive={() => onArchiveSet(set)} />
               </div>
@@ -1611,17 +2273,26 @@ function QuestionBankView({
             <>
               <Metric label="Lượt làm" value={stats.attemptCount.toLocaleString('vi-VN')} />
               <Metric label="Điểm trung bình" value={stats.averageScore.toFixed(1)} />
-              <Metric label="Thời gian TB" value={formatSeconds(Math.round(stats.averageTimeTaken))} />
+              <Metric
+                label="Thời gian TB"
+                value={formatSeconds(Math.round(stats.averageTimeTaken))}
+              />
               <div className="leaderboard">
                 {stats.leaderboard.slice(0, 5).map((item, index) => (
                   <div key={item.id}>
-                    <span>#{index + 1} {item.user.displayName}</span>
-                    <strong>{item.score}/{item.maxScore}</strong>
+                    <span>
+                      #{index + 1} {item.user.displayName}
+                    </span>
+                    <strong>
+                      {item.score}/{item.maxScore}
+                    </strong>
                   </div>
                 ))}
               </div>
             </>
-          ) : <p className="muted">Chọn một bộ câu hỏi để xem thống kê.</p>}
+          ) : (
+            <p className="muted">Chọn một bộ câu hỏi để xem thống kê.</p>
+          )}
         </section>
       </aside>
     </div>
@@ -1632,7 +2303,7 @@ function SetEditorView({
   selectedSet,
   initialQuestions,
   onCancel,
-  onSave
+  onSave,
 }: {
   selectedSet?: QuizSet;
   initialQuestions: Question[];
@@ -1641,14 +2312,19 @@ function SetEditorView({
 }) {
   const [questions, setQuestions] = useState<QuestionDraft[]>(() => {
     if (!initialQuestions || initialQuestions.length === 0) return [emptyQuestionDraft(1)];
-    return initialQuestions.map(q => ({
+    return initialQuestions.map((q) => ({
       id: q.id,
       content: q.content,
       type: q.type,
       points: q.points,
       order: q.order,
       explanation: q.explanation || '',
-      options: q.options.map(o => ({ id: o.id, content: o.content, isCorrect: o.isCorrect, order: o.order }))
+      options: q.options.map((o) => ({
+        id: o.id,
+        content: o.content,
+        isCorrect: o.isCorrect,
+        order: o.order,
+      })),
     }));
   });
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
@@ -1670,35 +2346,46 @@ function SetEditorView({
   };
 
   const updateQuestion = (index: number, updates: Partial<QuestionDraft>) => {
-    setQuestions(questions.map((q, i) => i === index ? { ...q, ...updates } : q));
+    setQuestions(questions.map((q, i) => (i === index ? { ...q, ...updates } : q)));
   };
 
   const updateOption = (qIndex: number, oIndex: number, updates: Partial<Option>) => {
-    setQuestions(questions.map((q, i) => {
-      if (i !== qIndex) return q;
-      return { ...q, options: q.options.map((o, j) => j === oIndex ? { ...o, ...updates } : o) };
-    }));
+    setQuestions(
+      questions.map((q, i) => {
+        if (i !== qIndex) return q;
+        return {
+          ...q,
+          options: q.options.map((o, j) => (j === oIndex ? { ...o, ...updates } : o)),
+        };
+      })
+    );
   };
 
   const setCorrectOption = (qIndex: number, oIndex: number) => {
-    setQuestions(questions.map((q, i) => {
-      if (i !== qIndex) return q;
-      return { ...q, options: q.options.map((o, j) => ({ ...o, isCorrect: j === oIndex })) };
-    }));
+    setQuestions(
+      questions.map((q, i) => {
+        if (i !== qIndex) return q;
+        return { ...q, options: q.options.map((o, j) => ({ ...o, isCorrect: j === oIndex })) };
+      })
+    );
   };
 
   const addOption = (qIndex: number) => {
-    setQuestions(questions.map((q, i) => {
-      if (i !== qIndex) return q;
-      return { ...q, options: [...q.options, { content: '', isCorrect: false }] };
-    }));
+    setQuestions(
+      questions.map((q, i) => {
+        if (i !== qIndex) return q;
+        return { ...q, options: [...q.options, { content: '', isCorrect: false }] };
+      })
+    );
   };
-  
+
   const removeOption = (qIndex: number, oIndex: number) => {
-    setQuestions(questions.map((q, i) => {
-      if (i !== qIndex) return q;
-      return { ...q, options: q.options.filter((_, j) => j !== oIndex) };
-    }));
+    setQuestions(
+      questions.map((q, i) => {
+        if (i !== qIndex) return q;
+        return { ...q, options: q.options.filter((_, j) => j !== oIndex) };
+      })
+    );
   };
 
   return (
@@ -1707,7 +2394,8 @@ function SetEditorView({
         <p className="set-header-label">Bộ câu hỏi đang chỉnh sửa</p>
         <h1>{selectedSet?.title || 'Chưa chọn bộ câu hỏi'}</h1>
         <p className="set-header-description">
-          {selectedSet?.description || 'Hãy quay lại ngân hàng câu hỏi để chọn một bộ câu hỏi trước khi thêm nội dung.'}
+          {selectedSet?.description ||
+            'Hãy quay lại ngân hàng câu hỏi để chọn một bộ câu hỏi trước khi thêm nội dung.'}
         </p>
       </div>
 
@@ -1720,48 +2408,82 @@ function SetEditorView({
         >
           <div className="question-block-header">
             <strong>Câu hỏi {qIndex + 1}</strong>
-            <button className="icon-button danger ghost" onClick={() => removeQuestion(qIndex)} aria-label={`Xóa câu hỏi ${qIndex + 1}`}><Trash2 size={18} /></button>
+            <button
+              className="icon-button danger ghost"
+              onClick={() => removeQuestion(qIndex)}
+              aria-label={`Xóa câu hỏi ${qIndex + 1}`}
+            >
+              <Trash2 size={18} />
+            </button>
           </div>
-          <textarea 
-            className="question-input" 
-            placeholder="Nhập câu hỏi..." 
-            value={q.content} 
-            onChange={e => updateQuestion(qIndex, { content: e.target.value })} 
+          <textarea
+            className="question-input"
+            placeholder="Nhập câu hỏi..."
+            value={q.content}
+            onChange={(e) => updateQuestion(qIndex, { content: e.target.value })}
           />
-          <div className="options-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div
+            className="options-list"
+            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
             {q.options.map((opt, oIndex) => (
               <div className="option-row" key={opt.id || oIndex}>
-                <input 
-                  type="radio" 
-                  name={`correct-${qIndex}`} 
-                  checked={opt.isCorrect} 
-                  onChange={() => setCorrectOption(qIndex, oIndex)} 
+                <input
+                  type="radio"
+                  name={`correct-${qIndex}`}
+                  checked={opt.isCorrect}
+                  onChange={() => setCorrectOption(qIndex, oIndex)}
                 />
-                <input 
-                  type="text" 
-                  placeholder={`Đáp án ${oIndex + 1}`} 
-                  value={opt.content} 
-                  onChange={e => updateOption(qIndex, oIndex, { content: e.target.value })} 
+                <input
+                  type="text"
+                  placeholder={`Đáp án ${oIndex + 1}`}
+                  value={opt.content}
+                  onChange={(e) => updateOption(qIndex, oIndex, { content: e.target.value })}
                 />
-                <button className="icon-button ghost muted-action" onClick={() => removeOption(qIndex, oIndex)} aria-label={`Xóa đáp án ${oIndex + 1}`}><X size={18} /></button>
+                <button
+                  className="icon-button ghost muted-action"
+                  onClick={() => removeOption(qIndex, oIndex)}
+                  aria-label={`Xóa đáp án ${oIndex + 1}`}
+                >
+                  <X size={18} />
+                </button>
               </div>
             ))}
           </div>
           {activeQuestionIndex === qIndex && (
             <div className="question-actions">
-              <button className="text-button" onClick={() => addOption(qIndex)}><Plus size={16} /> Thêm lựa chọn</button>
+              <button className="text-button" onClick={() => addOption(qIndex)}>
+                <Plus size={16} /> Thêm lựa chọn
+              </button>
             </div>
           )}
         </div>
       ))}
 
       <div className="add-question-btn-container">
-        <button className="secondary-button" onClick={addQuestion}><Plus size={20} /> Thêm câu hỏi mới</button>
+        <button className="secondary-button" onClick={addQuestion}>
+          <Plus size={20} /> Thêm câu hỏi mới
+        </button>
       </div>
 
-      <footer className="editor-footer" style={{ position: 'sticky', bottom: '0', background: 'var(--surface-solid)', padding: '16px', borderRadius: '16px', boxShadow: '0 -4px 12px rgba(0,0,0,0.05)', zIndex: 10 }}>
-        <button className="secondary-button" onClick={onCancel}><X size={18} /> Hủy</button>
-        <button className="primary-button" onClick={() => onSave(questions, deletedIds)}><Save size={18} /> Lưu tất cả thay đổi</button>
+      <footer
+        className="editor-footer"
+        style={{
+          position: 'sticky',
+          bottom: '0',
+          background: 'var(--surface-solid)',
+          padding: '16px',
+          borderRadius: '16px',
+          boxShadow: '0 -4px 12px rgba(0,0,0,0.05)',
+          zIndex: 10,
+        }}
+      >
+        <button className="secondary-button" onClick={onCancel}>
+          <X size={18} /> Hủy
+        </button>
+        <button className="primary-button" onClick={() => onSave(questions, deletedIds)}>
+          <Save size={18} /> Lưu tất cả thay đổi
+        </button>
       </footer>
     </div>
   );
@@ -1774,7 +2496,7 @@ const bookingFieldLabel = (field: BookingField) => {
     CHUNG_THUC: 'Chứng thực',
     DAT_DAI: 'Đất đai - Xây dựng',
     XA_HOI: 'Chính sách xã hội',
-    KHAC: 'Vấn đề khác'
+    KHAC: 'Vấn đề khác',
   };
   return labels[field] || field;
 };
@@ -1786,7 +2508,7 @@ const bookingStatusLabel = (status: BookingStatus) => {
     REJECTED: 'Đã từ chối',
     RESCHEDULED: 'Đã dời lịch',
     COMPLETED: 'Đã hoàn thành',
-    CANCELLED: 'Đã hủy'
+    CANCELLED: 'Đã hủy',
   };
   return labels[status] || status;
 };
@@ -1794,7 +2516,7 @@ const bookingStatusLabel = (status: BookingStatus) => {
 const feedbackTypeLabel = (type: FeedbackType) => {
   const labels: Record<FeedbackType, string> = {
     FIELD: 'Hiện trường',
-    SERVICE_ATTITUDE: 'Thái độ phục vụ'
+    SERVICE_ATTITUDE: 'Thái độ phục vụ',
   };
   return labels[type] || type;
 };
@@ -1805,7 +2527,7 @@ const feedbackCategoryLabel = (category: FeedbackCategory) => {
     VE_SINH: 'Vệ sinh môi trường',
     TRAT_TU: 'Trật tự đô thị',
     AN_NINH: 'An ninh - Trật tự',
-    KHAC: 'Vấn đề khác'
+    KHAC: 'Vấn đề khác',
   };
   return labels[category] || category;
 };
@@ -1815,7 +2537,7 @@ const feedbackStatusLabel = (status: FeedbackStatus) => {
     PENDING: 'Chờ xử lý',
     PROCESSING: 'Đang xử lý',
     TRANSFERRED: 'Đã chuyển đơn vị',
-    RESOLVED: 'Đã hoàn tất'
+    RESOLVED: 'Đã hoàn tất',
   };
   return labels[status] || status;
 };
@@ -1829,20 +2551,25 @@ const formatBookingDate = (date: string, time?: string | null) => {
   const formatted = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit',
     month: '2-digit',
-    year: 'numeric'
+    year: 'numeric',
   }).format(new Date(date));
   return time ? `${formatted} - ${time}` : formatted;
 };
 
 function FeedbackManagementView({
   showMessage,
-  onSummaryChange
+  onSummaryChange,
 }: {
   showMessage: (text: string, tone?: 'info' | 'error') => void;
   onSummaryChange: (summary: FeedbackSummary) => void;
 }) {
   const [feedbacks, setFeedbacks] = useState<ManagedFeedback[]>([]);
-  const [summary, setSummary] = useState<FeedbackSummary>({ total: 0, pendingCount: 0, byStatus: {}, byType: {} });
+  const [summary, setSummary] = useState<FeedbackSummary>({
+    total: 0,
+    pendingCount: 0,
+    byStatus: {},
+    byType: {},
+  });
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [search, setSearch] = useState('');
@@ -1886,10 +2613,13 @@ function FeedbackManagementView({
     return () => window.clearInterval(timer);
   }, [loadFeedbacks]);
 
-  const updateStatus = async (feedbackId: string, payload: { status: 'PROCESSING' | 'RESOLVED'; response?: string }) => {
+  const updateStatus = async (
+    feedbackId: string,
+    payload: { status: 'PROCESSING' | 'RESOLVED'; response?: string }
+  ) => {
     await api(`/api/admin/feedbacks/${feedbackId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     await loadFeedbacks();
   };
@@ -1934,23 +2664,49 @@ function FeedbackManagementView({
   };
 
   const statItems = [
-    { label: 'Tổng phản ánh', value: summary.total.toLocaleString('vi-VN'), icon: MessageSquareWarning, accent: 'blue' },
-    { label: 'Chờ xử lý', value: (summary.byStatus.PENDING || 0).toLocaleString('vi-VN'), icon: Clock, accent: 'orange' },
-    { label: 'Đang xử lý', value: (summary.byStatus.PROCESSING || 0).toLocaleString('vi-VN'), icon: RefreshCw, accent: 'purple' },
-    { label: 'Đã hoàn tất', value: (summary.byStatus.RESOLVED || 0).toLocaleString('vi-VN'), icon: CheckCircle, accent: 'green' }
+    {
+      label: 'Tổng phản ánh',
+      value: summary.total.toLocaleString('vi-VN'),
+      icon: MessageSquareWarning,
+      accent: 'blue',
+    },
+    {
+      label: 'Chờ xử lý',
+      value: (summary.byStatus.PENDING || 0).toLocaleString('vi-VN'),
+      icon: Clock,
+      accent: 'orange',
+    },
+    {
+      label: 'Đang xử lý',
+      value: (summary.byStatus.PROCESSING || 0).toLocaleString('vi-VN'),
+      icon: RefreshCw,
+      accent: 'purple',
+    },
+    {
+      label: 'Đã hoàn tất',
+      value: (summary.byStatus.RESOLVED || 0).toLocaleString('vi-VN'),
+      icon: CheckCircle,
+      accent: 'green',
+    },
   ] as const;
 
   return (
     <div className="event-management-layout">
       <section className="main-column">
         <div className="stats-grid">
-          {statItems.map(stat => <StatCard key={stat.label} {...stat} />)}
+          {statItems.map((stat) => (
+            <StatCard key={stat.label} {...stat} />
+          ))}
         </div>
 
         <div className="toolbar glass-card">
           <div className="search-box">
             <Search size={20} />
-            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm mã, tiêu đề, nội dung, người gửi, SĐT, đơn vị..." />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Tìm mã, tiêu đề, nội dung, người gửi, SĐT, đơn vị..."
+            />
           </div>
           <div className="filter-group">
             <ListFilter size={20} />
@@ -1959,14 +2715,20 @@ function FeedbackManagementView({
               <option value="FIELD">Hiện trường</option>
               <option value="SERVICE_ATTITUDE">Thái độ phục vụ</option>
             </Select>
-            <Select value={statusFilter} onChange={setStatusFilter} ariaLabel="Lọc trạng thái phản ánh">
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel="Lọc trạng thái phản ánh"
+            >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="PENDING">Chờ xử lý</option>
               <option value="PROCESSING">Đang xử lý</option>
               <option value="RESOLVED">Đã hoàn tất</option>
             </Select>
           </div>
-          <button className="text-button" onClick={loadFeedbacks} disabled={loading}><RefreshCw size={17} /> Làm mới</button>
+          <button className="text-button" onClick={loadFeedbacks} disabled={loading}>
+            <RefreshCw size={17} /> Làm mới
+          </button>
         </div>
 
         <section className="table-card glass-card">
@@ -1987,12 +2749,18 @@ function FeedbackManagementView({
                   <span>Trạng thái</span>
                   <span>Thao tác</span>
                 </div>
-                {feedbacks.map(item => (
+                {feedbacks.map((item) => (
                   <div className="table-row" key={item.id}>
                     <div className="question-cell">
-                      <strong>{item.code} - {feedbackTypeLabel(item.type)}</strong>
+                      <strong>
+                        {item.code} - {feedbackTypeLabel(item.type)}
+                      </strong>
                       <small>{item.title}</small>
-                      <small>{item.type === 'SERVICE_ATTITUDE' ? item.serviceUnit || 'Chưa có đơn vị' : feedbackCategoryLabel(item.category)}</small>
+                      <small>
+                        {item.type === 'SERVICE_ATTITUDE'
+                          ? item.serviceUnit || 'Chưa có đơn vị'
+                          : feedbackCategoryLabel(item.category)}
+                      </small>
                       <small>{item.description}</small>
                     </div>
                     <div className="booking-contact">
@@ -2002,17 +2770,37 @@ function FeedbackManagementView({
                     </div>
                     <div className="feedback-media">
                       {item.type === 'SERVICE_ATTITUDE' ? (
-                        <span className="feedback-stars"><Star size={16} /> {item.satisfactionScore || 0}/5</span>
+                        <span className="feedback-stars">
+                          <Star size={16} /> {item.satisfactionScore || 0}/5
+                        </span>
                       ) : item.imageUrls?.[0] ? (
                         <img src={item.imageUrls[0]} alt={item.title} />
                       ) : (
                         <span className="chip">Không có ảnh</span>
                       )}
                     </div>
-                    <span className={`status-badge status-${item.status.toLowerCase()}`}>{feedbackStatusLabel(item.status)}</span>
+                    <span className={`status-badge status-${item.status.toLowerCase()}`}>
+                      {feedbackStatusLabel(item.status)}
+                    </span>
                     <div className="row-actions">
-                      {item.status === 'PENDING' && <button className="icon-button" onClick={() => markProcessing(item)} aria-label="Chuyển xử lý"><RefreshCw size={18} /></button>}
-                      {item.status !== 'RESOLVED' && <button className="icon-button" onClick={() => openResolveModal(item)} aria-label="Hoàn tất"><CheckCircle size={18} /></button>}
+                      {item.status === 'PENDING' && (
+                        <button
+                          className="icon-button"
+                          onClick={() => markProcessing(item)}
+                          aria-label="Chuyển xử lý"
+                        >
+                          <RefreshCw size={18} />
+                        </button>
+                      )}
+                      {item.status !== 'RESOLVED' && (
+                        <button
+                          className="icon-button"
+                          onClick={() => openResolveModal(item)}
+                          aria-label="Hoàn tất"
+                        >
+                          <CheckCircle size={18} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2021,18 +2809,36 @@ function FeedbackManagementView({
                 <span>Hiển thị {feedbacks.length} phản ánh</span>
               </div>
             </>
-          ) : <EmptyState title="Chưa có phản ánh" description="Các phản ánh, kiến nghị từ Mini App sẽ hiển thị tại đây." />}
+          ) : (
+            <EmptyState
+              title="Chưa có phản ánh"
+              description="Các phản ánh, kiến nghị từ Mini App sẽ hiển thị tại đây."
+            />
+          )}
         </section>
       </section>
 
-      <Modal isOpen={Boolean(resolveFeedback)} onClose={closeResolveModal} title="Hoàn tất phản ánh">
+      <Modal
+        isOpen={Boolean(resolveFeedback)}
+        onClose={closeResolveModal}
+        title="Hoàn tất phản ánh"
+      >
         <form className="stack-form" onSubmit={submitResolve}>
-          <label>Phản hồi gửi người dân
-            <textarea required value={response} onChange={event => setResponse(event.target.value)} />
+          <label>
+            Phản hồi gửi người dân
+            <textarea
+              required
+              value={response}
+              onChange={(event) => setResponse(event.target.value)}
+            />
           </label>
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={closeResolveModal}>Hủy</button>
-            <button type="submit" className="primary-button" disabled={submitting}>Hoàn tất</button>
+            <button type="button" className="secondary-button" onClick={closeResolveModal}>
+              Hủy
+            </button>
+            <button type="submit" className="primary-button" disabled={submitting}>
+              Hoàn tất
+            </button>
           </div>
         </form>
       </Modal>
@@ -2042,19 +2848,31 @@ function FeedbackManagementView({
 
 function BookingManagementView({
   showMessage,
-  onSummaryChange
+  onSummaryChange,
 }: {
   showMessage: (text: string, tone?: 'info' | 'error') => void;
   onSummaryChange: (summary: BookingSummary) => void;
 }) {
   const [bookings, setBookings] = useState<ManagedBooking[]>([]);
-  const [summary, setSummary] = useState<BookingSummary>({ total: 0, pendingCount: 0, byStatus: {} });
+  const [summary, setSummary] = useState<BookingSummary>({
+    total: 0,
+    pendingCount: 0,
+    byStatus: {},
+  });
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [modalState, setModalState] = useState<{ type: 'CONFIRMED' | 'REJECTED' | 'RESCHEDULED' | null; booking?: ManagedBooking }>({ type: null });
-  const [statusForm, setStatusForm] = useState({ confirmedDate: '', confirmedTime: '', rejectionReason: '', rescheduledNote: '' });
+  const [modalState, setModalState] = useState<{
+    type: 'CONFIRMED' | 'REJECTED' | 'RESCHEDULED' | null;
+    booking?: ManagedBooking;
+  }>({ type: null });
+  const [statusForm, setStatusForm] = useState({
+    confirmedDate: '',
+    confirmedTime: '',
+    rejectionReason: '',
+    rescheduledNote: '',
+  });
 
   const loadSummary = useCallback(async () => {
     const data = await api<BookingSummary>('/api/admin/bookings/summary');
@@ -2090,13 +2908,16 @@ function BookingManagementView({
     return () => window.clearInterval(timer);
   }, [loadBookings]);
 
-  const openStatusModal = (type: 'CONFIRMED' | 'REJECTED' | 'RESCHEDULED', booking: ManagedBooking) => {
+  const openStatusModal = (
+    type: 'CONFIRMED' | 'REJECTED' | 'RESCHEDULED',
+    booking: ManagedBooking
+  ) => {
     setModalState({ type, booking });
     setStatusForm({
       confirmedDate: toDateInputValue(booking.confirmedDate || booking.preferredDate),
       confirmedTime: booking.confirmedTime || booking.preferredTime,
       rejectionReason: booking.rejectionReason || '',
-      rescheduledNote: booking.rescheduledNote || ''
+      rescheduledNote: booking.rescheduledNote || '',
     });
   };
 
@@ -2108,7 +2929,7 @@ function BookingManagementView({
   const updateStatus = async (bookingId: string, payload: Record<string, string>) => {
     await api(`/api/admin/bookings/${bookingId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     await loadBookings();
   };
@@ -2122,13 +2943,13 @@ function BookingManagementView({
         await updateStatus(modalState.booking.id, {
           status: 'CONFIRMED',
           confirmedDate: statusForm.confirmedDate,
-          confirmedTime: statusForm.confirmedTime
+          confirmedTime: statusForm.confirmedTime,
         });
         showMessage('Đã xác nhận lịch hẹn');
       } else if (modalState.type === 'REJECTED') {
         await updateStatus(modalState.booking.id, {
           status: 'REJECTED',
-          rejectionReason: statusForm.rejectionReason.trim()
+          rejectionReason: statusForm.rejectionReason.trim(),
         });
         showMessage('Đã từ chối lịch hẹn');
       } else {
@@ -2136,7 +2957,7 @@ function BookingManagementView({
           status: 'RESCHEDULED',
           confirmedDate: statusForm.confirmedDate,
           confirmedTime: statusForm.confirmedTime,
-          rescheduledNote: statusForm.rescheduledNote.trim()
+          rescheduledNote: statusForm.rescheduledNote.trim(),
         });
         showMessage('Đã dời lịch hẹn');
       }
@@ -2158,27 +2979,61 @@ function BookingManagementView({
   };
 
   const statItems = [
-    { label: 'Tổng lịch', value: summary.total.toLocaleString('vi-VN'), icon: CalendarDays, accent: 'blue' },
-    { label: 'Chờ xử lý', value: (summary.byStatus.PENDING || 0).toLocaleString('vi-VN'), icon: Clock, accent: 'orange' },
-    { label: 'Đã xác nhận', value: ((summary.byStatus.CONFIRMED || 0) + (summary.byStatus.RESCHEDULED || 0)).toLocaleString('vi-VN'), icon: CheckCircle, accent: 'green' },
-    { label: 'Đã từ chối/hủy', value: ((summary.byStatus.REJECTED || 0) + (summary.byStatus.CANCELLED || 0)).toLocaleString('vi-VN'), icon: Shield, accent: 'purple' }
+    {
+      label: 'Tổng lịch',
+      value: summary.total.toLocaleString('vi-VN'),
+      icon: CalendarDays,
+      accent: 'blue',
+    },
+    {
+      label: 'Chờ xử lý',
+      value: (summary.byStatus.PENDING || 0).toLocaleString('vi-VN'),
+      icon: Clock,
+      accent: 'orange',
+    },
+    {
+      label: 'Đã xác nhận',
+      value: (
+        (summary.byStatus.CONFIRMED || 0) + (summary.byStatus.RESCHEDULED || 0)
+      ).toLocaleString('vi-VN'),
+      icon: CheckCircle,
+      accent: 'green',
+    },
+    {
+      label: 'Đã từ chối/hủy',
+      value: ((summary.byStatus.REJECTED || 0) + (summary.byStatus.CANCELLED || 0)).toLocaleString(
+        'vi-VN'
+      ),
+      icon: Shield,
+      accent: 'purple',
+    },
   ] as const;
 
   return (
     <div className="event-management-layout">
       <section className="main-column">
         <div className="stats-grid">
-          {statItems.map(stat => <StatCard key={stat.label} {...stat} />)}
+          {statItems.map((stat) => (
+            <StatCard key={stat.label} {...stat} />
+          ))}
         </div>
 
         <div className="toolbar glass-card">
           <div className="search-box">
             <Search size={20} />
-            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm mã lịch, tên, số điện thoại, nội dung..." />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Tìm mã lịch, tên, số điện thoại, nội dung..."
+            />
           </div>
           <div className="filter-group">
             <ListFilter size={20} />
-            <Select value={statusFilter} onChange={setStatusFilter} ariaLabel="Lọc trạng thái lịch hẹn">
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel="Lọc trạng thái lịch hẹn"
+            >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="PENDING">Chờ xác nhận</option>
               <option value="CONFIRMED">Đã xác nhận</option>
@@ -2188,7 +3043,9 @@ function BookingManagementView({
               <option value="CANCELLED">Đã hủy</option>
             </Select>
           </div>
-          <button className="text-button" onClick={loadBookings} disabled={loading}><RefreshCw size={17} /> Làm mới</button>
+          <button className="text-button" onClick={loadBookings} disabled={loading}>
+            <RefreshCw size={17} /> Làm mới
+          </button>
         </div>
 
         <section className="table-card glass-card">
@@ -2209,10 +3066,12 @@ function BookingManagementView({
                   <span>Trạng thái</span>
                   <span>Thao tác</span>
                 </div>
-                {bookings.map(item => (
+                {bookings.map((item) => (
                   <div className="table-row" key={item.id}>
                     <div className="question-cell">
-                      <strong>{item.code} - {bookingFieldLabel(item.field)}</strong>
+                      <strong>
+                        {item.code} - {bookingFieldLabel(item.field)}
+                      </strong>
                       <small>{item.description}</small>
                     </div>
                     <div className="booking-contact">
@@ -2220,16 +3079,68 @@ function BookingManagementView({
                       <span>{item.contactPhone || 'Chưa có SĐT'}</span>
                     </div>
                     <div className="booking-time">
-                      <span>Mong muốn: {formatBookingDate(item.preferredDate, item.preferredTime)}</span>
-                      {(item.confirmedDate || item.confirmedTime) && <strong>Xác nhận: {formatBookingDate(item.confirmedDate || item.preferredDate, item.confirmedTime || item.preferredTime)}</strong>}
+                      <span>
+                        Mong muốn: {formatBookingDate(item.preferredDate, item.preferredTime)}
+                      </span>
+                      {(item.confirmedDate || item.confirmedTime) && (
+                        <strong>
+                          Xác nhận:{' '}
+                          {formatBookingDate(
+                            item.confirmedDate || item.preferredDate,
+                            item.confirmedTime || item.preferredTime
+                          )}
+                        </strong>
+                      )}
                     </div>
-                    <span className={`status-badge status-${item.status.toLowerCase()}`}>{bookingStatusLabel(item.status)}</span>
+                    <span className={`status-badge status-${item.status.toLowerCase()}`}>
+                      {bookingStatusLabel(item.status)}
+                    </span>
                     <div className="row-actions">
-                      {item.status === 'PENDING' && <button className="icon-button" onClick={() => openStatusModal('CONFIRMED', item)} aria-label="Xác nhận"><CheckCircle size={18} /></button>}
-                      {item.status === 'PENDING' && <button className="icon-button" onClick={() => openStatusModal('RESCHEDULED', item)} aria-label="Dời lịch"><Clock size={18} /></button>}
-                      {item.status === 'PENDING' && <button className="icon-button danger" onClick={() => openStatusModal('REJECTED', item)} aria-label="Từ chối"><X size={18} /></button>}
-                      {['CONFIRMED', 'RESCHEDULED'].includes(item.status) && <button className="icon-button" onClick={() => runQuickStatus(item, 'COMPLETED')} aria-label="Hoàn thành"><CheckCircle size={18} /></button>}
-                      {['PENDING', 'CONFIRMED', 'RESCHEDULED'].includes(item.status) && <button className="icon-button danger" onClick={() => runQuickStatus(item, 'CANCELLED')} aria-label="Hủy"><Trash2 size={18} /></button>}
+                      {item.status === 'PENDING' && (
+                        <button
+                          className="icon-button"
+                          onClick={() => openStatusModal('CONFIRMED', item)}
+                          aria-label="Xác nhận"
+                        >
+                          <CheckCircle size={18} />
+                        </button>
+                      )}
+                      {item.status === 'PENDING' && (
+                        <button
+                          className="icon-button"
+                          onClick={() => openStatusModal('RESCHEDULED', item)}
+                          aria-label="Dời lịch"
+                        >
+                          <Clock size={18} />
+                        </button>
+                      )}
+                      {item.status === 'PENDING' && (
+                        <button
+                          className="icon-button danger"
+                          onClick={() => openStatusModal('REJECTED', item)}
+                          aria-label="Từ chối"
+                        >
+                          <X size={18} />
+                        </button>
+                      )}
+                      {['CONFIRMED', 'RESCHEDULED'].includes(item.status) && (
+                        <button
+                          className="icon-button"
+                          onClick={() => runQuickStatus(item, 'COMPLETED')}
+                          aria-label="Hoàn thành"
+                        >
+                          <CheckCircle size={18} />
+                        </button>
+                      )}
+                      {['PENDING', 'CONFIRMED', 'RESCHEDULED'].includes(item.status) && (
+                        <button
+                          className="icon-button danger"
+                          onClick={() => runQuickStatus(item, 'CANCELLED')}
+                          aria-label="Hủy"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2238,7 +3149,12 @@ function BookingManagementView({
                 <span>Hiển thị {bookings.length} lịch hẹn</span>
               </div>
             </>
-          ) : <EmptyState title="Chưa có lịch hẹn" description="Các yêu cầu đặt lịch từ Mini App sẽ hiển thị tại đây." />}
+          ) : (
+            <EmptyState
+              title="Chưa có lịch hẹn"
+              description="Các yêu cầu đặt lịch từ Mini App sẽ hiển thị tại đây."
+            />
+          )}
         </section>
       </section>
 
@@ -2246,34 +3162,69 @@ function BookingManagementView({
         isOpen={modalState.type !== null}
         onClose={closeStatusModal}
         title={
-          modalState.type === 'CONFIRMED' ? 'Xác nhận lịch hẹn' :
-          modalState.type === 'REJECTED' ? 'Từ chối lịch hẹn' :
-          'Dời lịch hẹn'
+          modalState.type === 'CONFIRMED'
+            ? 'Xác nhận lịch hẹn'
+            : modalState.type === 'REJECTED'
+              ? 'Từ chối lịch hẹn'
+              : 'Dời lịch hẹn'
         }
       >
         <form className="stack-form" onSubmit={submitStatusModal}>
           {modalState.type !== 'REJECTED' ? (
             <>
-              <label>Ngày hẹn
-                <input required type="date" value={statusForm.confirmedDate} onChange={event => setStatusForm({ ...statusForm, confirmedDate: event.target.value })} />
+              <label>
+                Ngày hẹn
+                <input
+                  required
+                  type="date"
+                  value={statusForm.confirmedDate}
+                  onChange={(event) =>
+                    setStatusForm({ ...statusForm, confirmedDate: event.target.value })
+                  }
+                />
               </label>
-              <label>Giờ hẹn
-                <input required type="time" value={statusForm.confirmedTime} onChange={event => setStatusForm({ ...statusForm, confirmedTime: event.target.value })} />
+              <label>
+                Giờ hẹn
+                <input
+                  required
+                  type="time"
+                  value={statusForm.confirmedTime}
+                  onChange={(event) =>
+                    setStatusForm({ ...statusForm, confirmedTime: event.target.value })
+                  }
+                />
               </label>
               {modalState.type === 'RESCHEDULED' && (
-                <label>Ghi chú dời lịch
-                  <textarea value={statusForm.rescheduledNote} onChange={event => setStatusForm({ ...statusForm, rescheduledNote: event.target.value })} />
+                <label>
+                  Ghi chú dời lịch
+                  <textarea
+                    value={statusForm.rescheduledNote}
+                    onChange={(event) =>
+                      setStatusForm({ ...statusForm, rescheduledNote: event.target.value })
+                    }
+                  />
                 </label>
               )}
             </>
           ) : (
-            <label>Lý do từ chối
-              <textarea required value={statusForm.rejectionReason} onChange={event => setStatusForm({ ...statusForm, rejectionReason: event.target.value })} />
+            <label>
+              Lý do từ chối
+              <textarea
+                required
+                value={statusForm.rejectionReason}
+                onChange={(event) =>
+                  setStatusForm({ ...statusForm, rejectionReason: event.target.value })
+                }
+              />
             </label>
           )}
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={closeStatusModal}>Hủy</button>
-            <button type="submit" className="primary-button" disabled={submitting}>Lưu lại</button>
+            <button type="button" className="secondary-button" onClick={closeStatusModal}>
+              Hủy
+            </button>
+            <button type="submit" className="primary-button" disabled={submitting}>
+              Lưu lại
+            </button>
           </div>
         </form>
       </Modal>
@@ -2281,7 +3232,11 @@ function BookingManagementView({
   );
 }
 
-function EventManagementView({ showMessage }: { showMessage: (text: string, tone?: 'info' | 'error') => void }) {
+function EventManagementView({
+  showMessage,
+}: {
+  showMessage: (text: string, tone?: 'info' | 'error') => void;
+}) {
   const [events, setEvents] = useState<ManagedEvent[]>([]);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -2332,7 +3287,7 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
       contactInfo: event.contactInfo || '',
       imageUrls: event.imageUrls || [],
       thumbnailUrl: event.thumbnailUrl,
-      order: event.order || 0
+      order: event.order || 0,
     });
     setIsEventModalOpen(true);
   };
@@ -2344,12 +3299,19 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
   };
 
   const validateForm = () => {
-    if (!form.title.trim() || !hasDescriptionContent(form.description) || !form.location.trim() || !form.organizer.trim()) {
+    if (
+      !form.title.trim() ||
+      !hasDescriptionContent(form.description) ||
+      !form.location.trim() ||
+      !form.organizer.trim()
+    ) {
       throw new Error('Nhập đầy đủ tiêu đề, mô tả, địa điểm và đơn vị tổ chức');
     }
     if (!form.startAt || !form.endAt) throw new Error('Nhập đầy đủ thời gian bắt đầu và kết thúc');
-    if (new Date(form.endAt) < new Date(form.startAt)) throw new Error('Thời gian kết thúc phải sau thời gian bắt đầu');
-    if (form.thumbnailUrl && !form.imageUrls.includes(form.thumbnailUrl)) throw new Error('Thumbnail phải nằm trong danh sách ảnh');
+    if (new Date(form.endAt) < new Date(form.startAt))
+      throw new Error('Thời gian kết thúc phải sau thời gian bắt đầu');
+    if (form.thumbnailUrl && !form.imageUrls.includes(form.thumbnailUrl))
+      throw new Error('Thumbnail phải nằm trong danh sách ảnh');
   };
 
   const submitForm = async (event: React.FormEvent) => {
@@ -2374,10 +3336,13 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
         contactInfo: form.contactInfo.trim() || null,
         imageUrls,
         thumbnailUrl,
-        order: form.order
+        order: form.order,
       };
       if (form.id) {
-        await api(`/api/admin/events/${form.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/admin/events/${form.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
         showMessage('Đã cập nhật sự kiện');
       } else {
         await api('/api/admin/events', { method: 'POST', body: JSON.stringify(payload) });
@@ -2398,7 +3363,7 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
     setUploadingEventImages(true);
     try {
       const urls = await uploadEventImages(Array.from(files));
-      setForm(prev => {
+      setForm((prev) => {
         const imageUrls = Array.from(new Set([...prev.imageUrls, ...urls]));
         return { ...prev, imageUrls, thumbnailUrl: prev.thumbnailUrl || imageUrls[0] || '' };
       });
@@ -2420,12 +3385,12 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
   };
 
   const removeImage = (url: string) => {
-    setForm(prev => {
-      const imageUrls = prev.imageUrls.filter(item => item !== url);
+    setForm((prev) => {
+      const imageUrls = prev.imageUrls.filter((item) => item !== url);
       return {
         ...prev,
         imageUrls,
-        thumbnailUrl: prev.thumbnailUrl === url ? imageUrls[0] || '' : prev.thumbnailUrl
+        thumbnailUrl: prev.thumbnailUrl === url ? imageUrls[0] || '' : prev.thumbnailUrl,
       };
     });
   };
@@ -2441,34 +3406,66 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
   };
 
   const summary = [
-    { label: 'Tổng sự kiện', value: events.length.toLocaleString('vi-VN'), icon: CalendarDays, accent: 'blue' },
-    { label: 'Hoạt động', value: events.filter(item => item.status === 'PUBLISHED').length.toLocaleString('vi-VN'), icon: CheckCircle, accent: 'green' },
-    { label: 'Bản nháp', value: events.filter(item => item.status === 'DRAFT').length.toLocaleString('vi-VN'), icon: ClipboardList, accent: 'purple' },
-    { label: 'Đã đóng', value: events.filter(item => item.status === 'CLOSED').length.toLocaleString('vi-VN'), icon: Shield, accent: 'orange' }
+    {
+      label: 'Tổng sự kiện',
+      value: events.length.toLocaleString('vi-VN'),
+      icon: CalendarDays,
+      accent: 'blue',
+    },
+    {
+      label: 'Hoạt động',
+      value: events.filter((item) => item.status === 'PUBLISHED').length.toLocaleString('vi-VN'),
+      icon: CheckCircle,
+      accent: 'green',
+    },
+    {
+      label: 'Bản nháp',
+      value: events.filter((item) => item.status === 'DRAFT').length.toLocaleString('vi-VN'),
+      icon: ClipboardList,
+      accent: 'purple',
+    },
+    {
+      label: 'Đã đóng',
+      value: events.filter((item) => item.status === 'CLOSED').length.toLocaleString('vi-VN'),
+      icon: Shield,
+      accent: 'orange',
+    },
   ] as const;
 
   return (
     <div className="event-management-layout">
       <section className="main-column">
         <div className="stats-grid">
-          {summary.map(stat => <StatCard key={stat.label} {...stat} />)}
+          {summary.map((stat) => (
+            <StatCard key={stat.label} {...stat} />
+          ))}
         </div>
 
         <div className="toolbar glass-card">
           <div className="search-box">
             <Search size={20} />
-            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm tiêu đề, địa điểm, đơn vị tổ chức..." />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Tìm tiêu đề, địa điểm, đơn vị tổ chức..."
+            />
           </div>
           <div className="filter-group">
             <ListFilter size={20} />
-            <Select value={statusFilter} onChange={setStatusFilter} ariaLabel="Lọc trạng thái sự kiện">
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel="Lọc trạng thái sự kiện"
+            >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="PUBLISHED">Hoạt động</option>
               <option value="DRAFT">Nháp</option>
               <option value="CLOSED">Đã đóng</option>
             </Select>
           </div>
-          <button className="text-button" onClick={loadEvents} disabled={loading}><RefreshCw size={17} /> Làm mới</button>
+          <button className="text-button" onClick={loadEvents} disabled={loading}>
+            <RefreshCw size={17} /> Làm mới
+          </button>
         </div>
 
         <section className="table-card glass-card">
@@ -2477,7 +3474,9 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
               <p className="eyebrow">Nội dung sự kiện</p>
               <h2>Danh sách sự kiện</h2>
             </div>
-            <button className="primary-button compact" onClick={openCreateEventModal}><Plus size={18} /> Thêm sự kiện</button>
+            <button className="primary-button compact" onClick={openCreateEventModal}>
+              <Plus size={18} /> Thêm sự kiện
+            </button>
           </div>
           {events.length > 0 ? (
             <>
@@ -2489,7 +3488,7 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
                   <span>Trạng thái</span>
                   <span>Thao tác</span>
                 </div>
-                {events.map(item => (
+                {events.map((item) => (
                   <div className="table-row" key={item.id}>
                     <div className="event-cell">
                       {item.thumbnailUrl ? (
@@ -2501,17 +3500,62 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
                       )}
                       <div className="question-cell">
                         <strong>{item.title}</strong>
-                        <small>{item.location} - {item.organizer}</small>
+                        <small>
+                          {item.location} - {item.organizer}
+                        </small>
                       </div>
                     </div>
                     <span>{formatDateTime(item.startAt)}</span>
                     <span className="chip">{eventCategoryLabel(item.category)}</span>
                     <StatusBadge status={item.status} />
                     <div className="row-actions">
-                      <button className="icon-button" onClick={() => openEditEventModal(item)} aria-label="Sửa sự kiện"><Edit size={18} /></button>
-                      {item.status !== 'PUBLISHED' && <button className="icon-button" onClick={() => runAction(() => api(`/api/admin/events/${item.id}/publish`, { method: 'POST' }), 'Đã xuất bản sự kiện')} aria-label="Xuất bản"><CheckCircle size={18} /></button>}
-                      {item.status === 'PUBLISHED' && <button className="icon-button" onClick={() => runAction(() => api(`/api/admin/events/${item.id}/close`, { method: 'POST' }), 'Đã đóng sự kiện')} aria-label="Đóng"><Shield size={18} /></button>}
-                      <button className="icon-button danger" onClick={() => runAction(() => api(`/api/admin/events/${item.id}`, { method: 'DELETE' }), 'Đã lưu trữ sự kiện')} aria-label="Lưu trữ"><Trash2 size={18} /></button>
+                      <button
+                        className="icon-button"
+                        onClick={() => openEditEventModal(item)}
+                        aria-label="Sửa sự kiện"
+                      >
+                        <Edit size={18} />
+                      </button>
+                      {item.status !== 'PUBLISHED' && (
+                        <button
+                          className="icon-button"
+                          onClick={() =>
+                            runAction(
+                              () => api(`/api/admin/events/${item.id}/publish`, { method: 'POST' }),
+                              'Đã xuất bản sự kiện'
+                            )
+                          }
+                          aria-label="Xuất bản"
+                        >
+                          <CheckCircle size={18} />
+                        </button>
+                      )}
+                      {item.status === 'PUBLISHED' && (
+                        <button
+                          className="icon-button"
+                          onClick={() =>
+                            runAction(
+                              () => api(`/api/admin/events/${item.id}/close`, { method: 'POST' }),
+                              'Đã đóng sự kiện'
+                            )
+                          }
+                          aria-label="Đóng"
+                        >
+                          <Shield size={18} />
+                        </button>
+                      )}
+                      <button
+                        className="icon-button danger"
+                        onClick={() =>
+                          runAction(
+                            () => api(`/api/admin/events/${item.id}`, { method: 'DELETE' }),
+                            'Đã lưu trữ sự kiện'
+                          )
+                        }
+                        aria-label="Lưu trữ"
+                      >
+                        <Trash2 size={18} />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -2520,7 +3564,14 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
                 <span>Hiển thị {events.length} sự kiện</span>
               </div>
             </>
-          ) : <EmptyState title="Chưa có sự kiện" description="Tạo sự kiện đầu tiên và xuất bản để hiển thị trên Mini App." actionLabel="Thêm sự kiện" onAction={openCreateEventModal} />}
+          ) : (
+            <EmptyState
+              title="Chưa có sự kiện"
+              description="Tạo sự kiện đầu tiên và xuất bản để hiển thị trên Mini App."
+              actionLabel="Thêm sự kiện"
+              onAction={openCreateEventModal}
+            />
+          )}
         </section>
       </section>
 
@@ -2531,22 +3582,34 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
         className="event-modal"
       >
         <form className="event-form event-modal-form" onSubmit={submitForm}>
-          <label>Tiêu đề
-            <input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+          <label>
+            Tiêu đề
+            <input
+              required
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
           </label>
           <div className="event-form-field">
             <span>Mô tả</span>
             <EventDescriptionEditor
               value={form.description}
               disabled={submitting}
-              onChange={description => setForm(prev => ({ ...prev, description }))}
+              onChange={(description) => setForm((prev) => ({ ...prev, description }))}
               onUploadImage={uploadDescriptionImages}
               showMessage={showMessage}
             />
-            {uploadingDescriptionImage && <small className="field-hint">Đang tải ảnh mô tả...</small>}
+            {uploadingDescriptionImage && (
+              <small className="field-hint">Đang tải ảnh mô tả...</small>
+            )}
           </div>
-          <label>Danh mục
-            <Select value={form.category} onChange={value => setForm({ ...form, category: value as EventCategory })} ariaLabel="Danh mục sự kiện">
+          <label>
+            Danh mục
+            <Select
+              value={form.category}
+              onChange={(value) => setForm({ ...form, category: value as EventCategory })}
+              ariaLabel="Danh mục sự kiện"
+            >
               <option value="VAN_HOA">Văn hóa</option>
               <option value="THE_THAO">Thể thao</option>
               <option value="HANH_CHINH">Hành chính</option>
@@ -2554,53 +3617,122 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
               <option value="KHAC">Khác</option>
             </Select>
           </label>
-          <label>Địa điểm
-            <input required value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
+          <label>
+            Địa điểm
+            <input
+              required
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+            />
           </label>
           <div className="form-grid-two">
-            <label>Bắt đầu
-              <input required type="datetime-local" value={form.startAt} onChange={e => setForm({ ...form, startAt: e.target.value })} />
+            <label>
+              Bắt đầu
+              <input
+                required
+                type="datetime-local"
+                value={form.startAt}
+                onChange={(e) => setForm({ ...form, startAt: e.target.value })}
+              />
             </label>
-            <label>Kết thúc
-              <input required type="datetime-local" value={form.endAt} onChange={e => setForm({ ...form, endAt: e.target.value })} />
+            <label>
+              Kết thúc
+              <input
+                required
+                type="datetime-local"
+                value={form.endAt}
+                onChange={(e) => setForm({ ...form, endAt: e.target.value })}
+              />
             </label>
           </div>
-          <label>Đơn vị tổ chức
-            <input required value={form.organizer} onChange={e => setForm({ ...form, organizer: e.target.value })} />
+          <label>
+            Đơn vị tổ chức
+            <input
+              required
+              value={form.organizer}
+              onChange={(e) => setForm({ ...form, organizer: e.target.value })}
+            />
           </label>
-          <label>Liên hệ
-            <input value={form.contactInfo} onChange={e => setForm({ ...form, contactInfo: e.target.value })} />
+          <label>
+            Liên hệ
+            <input
+              value={form.contactInfo}
+              onChange={(e) => setForm({ ...form, contactInfo: e.target.value })}
+            />
           </label>
-          <label>Thứ tự ưu tiên
-            <input type="number" min={0} value={form.order} onChange={e => setForm({ ...form, order: Number(e.target.value) })} />
+          <label>
+            Thứ tự ưu tiên
+            <input
+              type="number"
+              min={0}
+              value={form.order}
+              onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+            />
           </label>
 
           <div className="event-upload-box">
             <label className="secondary-button">
               <Upload size={18} /> {uploadingEventImages ? 'Đang tải...' : 'Tải ảnh'}
-              <input type="file" accept="image/*" multiple hidden disabled={uploadingEventImages || submitting} onChange={e => { uploadImages(e.target.files); e.currentTarget.value = ''; }} />
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                disabled={uploadingEventImages || submitting}
+                onChange={(e) => {
+                  uploadImages(e.target.files);
+                  e.currentTarget.value = '';
+                }}
+              />
             </label>
             <span>{form.imageUrls.length}/10 ảnh</span>
           </div>
 
           {form.imageUrls.length > 0 ? (
             <div className="event-image-grid">
-              {form.imageUrls.map(url => (
-                <div className={form.thumbnailUrl === url ? 'event-image selected' : 'event-image'} key={url}>
+              {form.imageUrls.map((url) => (
+                <div
+                  className={form.thumbnailUrl === url ? 'event-image selected' : 'event-image'}
+                  key={url}
+                >
                   <img src={url} alt="Event" />
-                  <button type="button" className="image-select" onClick={() => setForm({ ...form, thumbnailUrl: url })} aria-label="Chọn ảnh làm ảnh đại diện">
+                  <button
+                    type="button"
+                    className="image-select"
+                    onClick={() => setForm({ ...form, thumbnailUrl: url })}
+                    aria-label="Chọn ảnh làm ảnh đại diện"
+                  >
                     <ImageIcon size={14} /> Thumbnail
                   </button>
-                  <button type="button" className="image-remove" onClick={() => removeImage(url)} aria-label="Xóa ảnh"><X size={14} /></button>
+                  <button
+                    type="button"
+                    className="image-remove"
+                    onClick={() => removeImage(url)}
+                    aria-label="Xóa ảnh"
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
               ))}
             </div>
-          ) : <p className="muted">Chưa có ảnh. Tải ảnh và chọn thumbnail để có thể xuất bản.</p>}
+          ) : (
+            <p className="muted">Chưa có ảnh. Tải ảnh và chọn thumbnail để có thể xuất bản.</p>
+          )}
 
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={resetForm}>Làm mới</button>
-            <button type="submit" className="primary-button" disabled={submitting || uploadingDescriptionImage}>
-              {submitting ? 'Đang lưu...' : uploadingDescriptionImage ? 'Đang tải ảnh...' : 'Lưu sự kiện'}
+            <button type="button" className="secondary-button" onClick={resetForm}>
+              Làm mới
+            </button>
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={submitting || uploadingDescriptionImage}
+            >
+              {submitting
+                ? 'Đang lưu...'
+                : uploadingDescriptionImage
+                  ? 'Đang tải ảnh...'
+                  : 'Lưu sự kiện'}
             </button>
           </div>
         </form>
@@ -2609,9 +3741,12 @@ function EventManagementView({ showMessage }: { showMessage: (text: string, tone
   );
 }
 
-
-function DashboardView({ data, range, onRangeChange }: { 
-  data: DashboardData | null; 
+function DashboardView({
+  data,
+  range,
+  onRangeChange,
+}: {
+  data: DashboardData | null;
   range: { start: string; end: string };
   onRangeChange: (range: { start: string; end: string }) => void;
 }) {
@@ -2643,12 +3778,13 @@ function DashboardView({ data, range, onRangeChange }: {
     canvas.width = rect.width * dpr;
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
-    const w = rect.width, h = rect.height;
+    const w = rect.width,
+      h = rect.height;
     const pad = { top: 30, right: 20, bottom: 46, left: 48 };
     const cw = w - pad.left - pad.right;
     const ch = h - pad.top - pad.bottom;
     const points = data.dailyAttempts;
-    const maxVal = Math.max(...points.map(p => p.count), 1);
+    const maxVal = Math.max(...points.map((p) => p.count), 1);
     const yTicks = 5;
 
     ctx.clearRect(0, 0, w, h);
@@ -2733,20 +3869,27 @@ function DashboardView({ data, range, onRangeChange }: {
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
     const size = Math.min(rect.width, rect.height);
-    const cx = rect.width / 2, cy = rect.height / 2;
+    const cx = rect.width / 2,
+      cy = rect.height / 2;
     const r = size / 2 - 24;
     const items = data.statusDistribution;
     const total = items.reduce((s, i) => s + i.count, 0) || 1;
     const colors: Record<string, string> = {
-      DRAFT: '#8d93a5', PUBLISHED: '#0f9f6e', CLOSED: '#a33500', ARCHIVED: '#7658d8'
+      DRAFT: '#8d93a5',
+      PUBLISHED: '#0f9f6e',
+      CLOSED: '#a33500',
+      ARCHIVED: '#7658d8',
     };
     const labels: Record<string, string> = {
-      DRAFT: 'Nháp', PUBLISHED: 'Hoạt động', CLOSED: 'Đã đóng', ARCHIVED: 'Lưu trữ'
+      DRAFT: 'Nháp',
+      PUBLISHED: 'Hoạt động',
+      CLOSED: 'Đã đóng',
+      ARCHIVED: 'Lưu trữ',
     };
 
     ctx.clearRect(0, 0, rect.width, rect.height);
     let angle = -Math.PI / 2;
-    items.forEach(item => {
+    items.forEach((item) => {
       const sweep = (item.count / total) * Math.PI * 2;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -2777,7 +3920,7 @@ function DashboardView({ data, range, onRangeChange }: {
     const legendW = items.length * 110;
     let lx = (rect.width - legendW) / 2;
     ctx.font = '13px Inter, system-ui';
-    items.forEach(item => {
+    items.forEach((item) => {
       ctx.fillStyle = colors[item.status] || '#ccc';
       ctx.beginPath();
       ctx.arc(lx + 6, legendY, 5, 0, Math.PI * 2);
@@ -2790,7 +3933,13 @@ function DashboardView({ data, range, onRangeChange }: {
   }, [data]);
 
   if (!data) {
-    return <div className="empty-state"><RefreshCw size={28} /><h3>Đang tải dữ liệu...</h3><p>Vui lòng đợi trong giây lát.</p></div>;
+    return (
+      <div className="empty-state">
+        <RefreshCw size={28} />
+        <h3>Đang tải dữ liệu...</h3>
+        <p>Vui lòng đợi trong giây lát.</p>
+      </div>
+    );
   }
 
   const { summary, topUsers, recentAttempts } = data;
@@ -2798,32 +3947,60 @@ function DashboardView({ data, range, onRangeChange }: {
     { label: 'Người dùng', value: summary.totalUsers, icon: Users, accent: 'blue' },
     { label: 'Chủ đề', value: summary.totalTopics, icon: BookOpen, accent: 'purple' },
     { label: 'Bộ câu hỏi', value: summary.totalSets, icon: FileQuestion, accent: 'green' },
-    { label: 'Lượt thi', value: summary.totalAttempts, icon: TrendingUp, accent: 'orange' }
+    { label: 'Lượt thi', value: summary.totalAttempts, icon: TrendingUp, accent: 'orange' },
   ];
 
   return (
     <div className="dashboard-layout">
       <div className="dashboard-toolbar">
         <div className="range-presets">
-          <button className="text-button compact" onClick={() => setQuickRange(7)}>7 ngày</button>
-          <button className="text-button compact" onClick={() => setQuickRange(30)}>30 ngày</button>
-          <button className="text-button compact" onClick={() => onRangeChange({ start: '', end: '' })}>Tất cả</button>
+          <button className="text-button compact" onClick={() => setQuickRange(7)}>
+            7 ngày
+          </button>
+          <button className="text-button compact" onClick={() => setQuickRange(30)}>
+            30 ngày
+          </button>
+          <button
+            className="text-button compact"
+            onClick={() => onRangeChange({ start: '', end: '' })}
+          >
+            Tất cả
+          </button>
         </div>
         <div className="range-inputs">
-          <input type="date" value={range.start} onChange={e => onRangeChange({ ...range, start: e.target.value })} />
+          <input
+            type="date"
+            value={range.start}
+            onChange={(e) => onRangeChange({ ...range, start: e.target.value })}
+          />
           <span>-</span>
-          <input type="date" value={range.end} onChange={e => onRangeChange({ ...range, end: e.target.value })} />
+          <input
+            type="date"
+            value={range.end}
+            onChange={(e) => onRangeChange({ ...range, end: e.target.value })}
+          />
         </div>
       </div>
 
       <div className="stats-grid">
-        {summaryCards.map(c => <StatCard key={c.label} label={c.label} value={c.value.toLocaleString('vi-VN')} icon={c.icon} accent={c.accent} />)}
+        {summaryCards.map((c) => (
+          <StatCard
+            key={c.label}
+            label={c.label}
+            value={c.value.toLocaleString('vi-VN')}
+            icon={c.icon}
+            accent={c.accent}
+          />
+        ))}
       </div>
 
       <div className="dashboard-charts">
         <section className="glass-card chart-card">
           <div className="section-heading tight">
-            <div><p className="eyebrow">{getRangeLabel()}</p><h2>Lượt thi theo ngày</h2></div>
+            <div>
+              <p className="eyebrow">{getRangeLabel()}</p>
+              <h2>Lượt thi theo ngày</h2>
+            </div>
             <TrendingUp size={22} style={{ color: 'var(--primary)', opacity: 0.6 }} />
           </div>
           <canvas ref={lineRef} style={{ width: '100%', height: '260px' }} />
@@ -2831,7 +4008,10 @@ function DashboardView({ data, range, onRangeChange }: {
 
         <section className="glass-card chart-card">
           <div className="section-heading tight">
-            <div><p className="eyebrow">Phân bổ nội dung</p><h2>Trạng thái bộ câu hỏi</h2></div>
+            <div>
+              <p className="eyebrow">Phân bổ nội dung</p>
+              <h2>Trạng thái bộ câu hỏi</h2>
+            </div>
           </div>
           <canvas ref={pieRef} style={{ width: '100%', height: '260px' }} />
         </section>
@@ -2840,7 +4020,10 @@ function DashboardView({ data, range, onRangeChange }: {
       <div className="dashboard-bottom">
         <section className="glass-card table-card">
           <div className="section-heading tight">
-            <div><p className="eyebrow">Bảng xếp hạng</p><h2>Top 10 người dùng</h2></div>
+            <div>
+              <p className="eyebrow">Bảng xếp hạng</p>
+              <h2>Top 10 người dùng</h2>
+            </div>
             <Award size={22} style={{ color: 'var(--purple)', opacity: 0.7 }} />
           </div>
           {topUsers.length > 0 ? (
@@ -2856,38 +4039,59 @@ function DashboardView({ data, range, onRangeChange }: {
                 </div>
               ))}
             </div>
-          ) : <p className="muted" style={{ padding: '16px 0' }}>Chưa có dữ liệu người dùng.</p>}
+          ) : (
+            <p className="muted" style={{ padding: '16px 0' }}>
+              Chưa có dữ liệu người dùng.
+            </p>
+          )}
         </section>
 
         <section className="glass-card table-card">
           <div className="section-heading tight">
-            <div><p className="eyebrow">Dòng thời gian</p><h2>Hoạt động gần đây</h2></div>
+            <div>
+              <p className="eyebrow">Dòng thời gian</p>
+              <h2>Hoạt động gần đây</h2>
+            </div>
             <Clock size={22} style={{ color: 'var(--green)', opacity: 0.7 }} />
           </div>
           {recentAttempts.length > 0 ? (
             <div className="activity-list">
-              {recentAttempts.map(a => (
+              {recentAttempts.map((a) => (
                 <div className="activity-row" key={a.id}>
-                  <div className="activity-avatar">{a.user.displayName.charAt(0).toUpperCase()}</div>
+                  <div className="activity-avatar">
+                    {a.user.displayName.charAt(0).toUpperCase()}
+                  </div>
                   <div className="activity-info">
                     <strong>{a.user.displayName}</strong>
                     <span>{a.quizSet.title}</span>
                   </div>
                   <div className="activity-meta">
-                    <strong>{a.score}/{a.maxScore}</strong>
+                    <strong>
+                      {a.score}/{a.maxScore}
+                    </strong>
                     <span>{formatSeconds(a.timeTaken)}</span>
                   </div>
                 </div>
               ))}
             </div>
-          ) : <p className="muted" style={{ padding: '16px 0' }}>Chưa có hoạt động nào.</p>}
+          ) : (
+            <p className="muted" style={{ padding: '16px 0' }}>
+              Chưa có hoạt động nào.
+            </p>
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-function AdminManagementView({ currentUser, showMessage }: { currentUser: AdminUser; showMessage: (text: string, tone?: 'info' | 'error') => void }) {
+function AdminManagementView({
+  currentUser,
+  showMessage,
+}: {
+  currentUser: AdminUser;
+  showMessage: (text: string, tone?: 'info' | 'error') => void;
+}) {
   const [tab, setTab] = useState<'accounts' | 'audit'>('accounts');
   const [accounts, setAccounts] = useState<ManagedAdmin[]>([]);
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
@@ -2895,7 +4099,11 @@ function AdminManagementView({ currentUser, showMessage }: { currentUser: AdminU
   const [role, setRole] = useState('ALL');
   const [status, setStatus] = useState('ALL');
   const [temporaryPassword, setTemporaryPassword] = useState('');
-  const [form, setForm] = useState({ displayName: '', email: '', role: 'ADMIN' as 'ADMIN' | 'SUPER_ADMIN' });
+  const [form, setForm] = useState({
+    displayName: '',
+    email: '',
+    role: 'ADMIN' as 'ADMIN' | 'SUPER_ADMIN',
+  });
 
   const loadAccounts = useCallback(async () => {
     const params = new URLSearchParams();
@@ -2909,19 +4117,34 @@ function AdminManagementView({ currentUser, showMessage }: { currentUser: AdminU
     const data = await api<{ items: AdminAuditLog[] }>('/api/admin/audit-logs?limit=50');
     setLogs(data.items);
   }, []);
-  useEffect(() => { (tab === 'accounts' ? loadAccounts() : loadLogs()).catch(err => showMessage(err.message, 'error')); }, [tab, loadAccounts, loadLogs, showMessage]);
+  useEffect(() => {
+    (tab === 'accounts' ? loadAccounts() : loadLogs()).catch((err) =>
+      showMessage(err.message, 'error')
+    );
+  }, [tab, loadAccounts, loadLogs, showMessage]);
 
   const run = async (fn: () => Promise<unknown>, message: string) => {
-    try { await fn(); await loadAccounts(); showMessage(message); } catch (err) { showMessage(err instanceof Error ? err.message : 'Thao tác thất bại', 'error'); }
+    try {
+      await fn();
+      await loadAccounts();
+      showMessage(message);
+    } catch (err) {
+      showMessage(err instanceof Error ? err.message : 'Thao tác thất bại', 'error');
+    }
   };
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      const data = await api<{ temporaryPassword: string }>('/api/admin/accounts', { method: 'POST', body: JSON.stringify(form) });
+      const data = await api<{ temporaryPassword: string }>('/api/admin/accounts', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
       setTemporaryPassword(data.temporaryPassword);
       setForm({ displayName: '', email: '', role: 'ADMIN' });
       await loadAccounts();
-    } catch (err) { showMessage(err instanceof Error ? err.message : 'Không thể tạo tài khoản', 'error'); }
+    } catch (err) {
+      showMessage(err instanceof Error ? err.message : 'Không thể tạo tài khoản', 'error');
+    }
   };
   const edit = async (account: ManagedAdmin) => {
     const displayName = window.prompt('Tên hiển thị', account.displayName);
@@ -2929,56 +4152,190 @@ function AdminManagementView({ currentUser, showMessage }: { currentUser: AdminU
     const email = window.prompt('Email', account.email);
     if (email === null) return;
     const nextRole = window.prompt('Role: ADMIN hoặc SUPER_ADMIN', account.role);
-    if (nextRole !== 'ADMIN' && nextRole !== 'SUPER_ADMIN') return showMessage('Role không hợp lệ', 'error');
-    await run(() => api(`/api/admin/accounts/${account.id}`, { method: 'PATCH', body: JSON.stringify({ displayName, email, role: nextRole }) }), 'Đã cập nhật tài khoản');
+    if (nextRole !== 'ADMIN' && nextRole !== 'SUPER_ADMIN')
+      return showMessage('Role không hợp lệ', 'error');
+    await run(
+      () =>
+        api(`/api/admin/accounts/${account.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ displayName, email, role: nextRole }),
+        }),
+      'Đã cập nhật tài khoản'
+    );
   };
   const resetPassword = async (account: ManagedAdmin) => {
     try {
-      const data = await api<{ temporaryPassword: string }>(`/api/admin/accounts/${account.id}/reset-password`, { method: 'POST' });
+      const data = await api<{ temporaryPassword: string }>(
+        `/api/admin/accounts/${account.id}/reset-password`,
+        { method: 'POST' }
+      );
       setTemporaryPassword(data.temporaryPassword);
       await loadAccounts();
-    } catch (err) { showMessage(err instanceof Error ? err.message : 'Không thể reset mật khẩu', 'error'); }
+    } catch (err) {
+      showMessage(err instanceof Error ? err.message : 'Không thể reset mật khẩu', 'error');
+    }
   };
 
   return (
     <div className="event-management-layout">
       <div className="toolbar glass-card">
-        <button className={tab === 'accounts' ? 'primary-button compact' : 'secondary-button compact'} onClick={() => setTab('accounts')}>Tài khoản</button>
-        <button className={tab === 'audit' ? 'primary-button compact' : 'secondary-button compact'} onClick={() => setTab('audit')}>Nhật ký hoạt động</button>
+        <button
+          className={tab === 'accounts' ? 'primary-button compact' : 'secondary-button compact'}
+          onClick={() => setTab('accounts')}
+        >
+          Tài khoản
+        </button>
+        <button
+          className={tab === 'audit' ? 'primary-button compact' : 'secondary-button compact'}
+          onClick={() => setTab('audit')}
+        >
+          Nhật ký hoạt động
+        </button>
       </div>
-      {temporaryPassword && <section className="notice info"><span>Mật khẩu tạm thời, chỉ hiển thị lần này: <strong>{temporaryPassword}</strong></span><button onClick={() => setTemporaryPassword('')}>Đóng</button></section>}
-      {tab === 'accounts' ? <>
-        <form className="glass-card form-card admin-create-form" onSubmit={create}>
-          <div className="section-heading tight"><div><p className="eyebrow">SUPER_ADMIN</p><h2>Tạo tài khoản quản trị</h2></div></div>
-          <input required placeholder="Tên hiển thị" value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} />
-          <input required type="email" placeholder="Email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-          <Select value={form.role} onChange={value => setForm({ ...form, role: value as 'ADMIN' | 'SUPER_ADMIN' })} ariaLabel="Vai trò"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></Select>
-          <button className="primary-button" type="submit"><Plus size={18} /> Tạo tài khoản</button>
-        </form>
-        <section className="glass-card table-card">
-          <div className="toolbar">
-            <div className="search-box"><Search size={18} /><input placeholder="Tìm tên hoặc email" value={search} onChange={e => setSearch(e.target.value)} /></div>
-            <Select value={role} onChange={setRole} ariaLabel="Lọc role"><option value="ALL">Mọi role</option><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></Select>
-            <Select value={status} onChange={setStatus} ariaLabel="Lọc trạng thái"><option value="ALL">Mọi trạng thái</option><option value="ACTIVE">ACTIVE</option><option value="DISABLED">DISABLED</option></Select>
-          </div>
-          <div className="admin-account-list">
-            {accounts.map(account => <div className="admin-account-row" key={account.id}>
-              <div className="question-cell"><strong>{account.displayName}</strong><small>{account.email}</small></div>
-              <span className="chip">{account.role}</span>
-              <span className={`status-badge ${account.status === 'ACTIVE' ? 'status-published' : 'status-closed'}`}>{account.status}</span>
-              <small>{account.lastLoginAt ? formatDateTime(account.lastLoginAt) : 'Chưa đăng nhập'}</small>
-              <div className="row-actions">
-                <button className="icon-button" title="Sửa" aria-label={`Sửa tài khoản ${account.displayName}`} onClick={() => edit(account)}><Edit size={16} /></button>
-                <button className="secondary-button compact" onClick={() => resetPassword(account)}>Reset mật khẩu</button>
-                <button disabled={account.id === currentUser.id} className="secondary-button compact" onClick={() => run(() => api(`/api/admin/accounts/${account.id}/${account.status === 'ACTIVE' ? 'disable' : 'enable'}`, { method: 'POST' }), account.status === 'ACTIVE' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản')}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button>
+      {temporaryPassword && (
+        <section className="notice info">
+          <span>
+            Mật khẩu tạm thời, chỉ hiển thị lần này: <strong>{temporaryPassword}</strong>
+          </span>
+          <button onClick={() => setTemporaryPassword('')}>Đóng</button>
+        </section>
+      )}
+      {tab === 'accounts' ? (
+        <>
+          <form className="glass-card form-card admin-create-form" onSubmit={create}>
+            <div className="section-heading tight">
+              <div>
+                <p className="eyebrow">SUPER_ADMIN</p>
+                <h2>Tạo tài khoản quản trị</h2>
               </div>
-            </div>)}
+            </div>
+            <input
+              required
+              placeholder="Tên hiển thị"
+              value={form.displayName}
+              onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+            />
+            <input
+              required
+              type="email"
+              placeholder="Email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <Select
+              value={form.role}
+              onChange={(value) => setForm({ ...form, role: value as 'ADMIN' | 'SUPER_ADMIN' })}
+              ariaLabel="Vai trò"
+            >
+              <option value="ADMIN">ADMIN</option>
+              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+            </Select>
+            <button className="primary-button" type="submit">
+              <Plus size={18} /> Tạo tài khoản
+            </button>
+          </form>
+          <section className="glass-card table-card">
+            <div className="toolbar">
+              <div className="search-box">
+                <Search size={18} />
+                <input
+                  placeholder="Tìm tên hoặc email"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <Select value={role} onChange={setRole} ariaLabel="Lọc role">
+                <option value="ALL">Mọi role</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+              </Select>
+              <Select value={status} onChange={setStatus} ariaLabel="Lọc trạng thái">
+                <option value="ALL">Mọi trạng thái</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="DISABLED">DISABLED</option>
+              </Select>
+            </div>
+            <div className="admin-account-list">
+              {accounts.map((account) => (
+                <div className="admin-account-row" key={account.id}>
+                  <div className="question-cell">
+                    <strong>{account.displayName}</strong>
+                    <small>{account.email}</small>
+                  </div>
+                  <span className="chip">{account.role}</span>
+                  <span
+                    className={`status-badge ${account.status === 'ACTIVE' ? 'status-published' : 'status-closed'}`}
+                  >
+                    {account.status}
+                  </span>
+                  <small>
+                    {account.lastLoginAt ? formatDateTime(account.lastLoginAt) : 'Chưa đăng nhập'}
+                  </small>
+                  <div className="row-actions">
+                    <button
+                      className="icon-button"
+                      title="Sửa"
+                      aria-label={`Sửa tài khoản ${account.displayName}`}
+                      onClick={() => edit(account)}
+                    >
+                      <Edit size={16} />
+                    </button>
+                    <button
+                      className="secondary-button compact"
+                      onClick={() => resetPassword(account)}
+                    >
+                      Reset mật khẩu
+                    </button>
+                    <button
+                      disabled={account.id === currentUser.id}
+                      className="secondary-button compact"
+                      onClick={() =>
+                        run(
+                          () =>
+                            api(
+                              `/api/admin/accounts/${account.id}/${account.status === 'ACTIVE' ? 'disable' : 'enable'}`,
+                              { method: 'POST' }
+                            ),
+                          account.status === 'ACTIVE' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản'
+                        )
+                      }
+                    >
+                      {account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : (
+        <section className="glass-card table-card">
+          <div className="section-heading tight">
+            <div>
+              <p className="eyebrow">Audit</p>
+              <h2>Hoạt động gần đây</h2>
+            </div>
+          </div>
+          <div className="admin-audit-list">
+            {logs.map((log) => (
+              <div className="admin-audit-row" key={log.id}>
+                <div>
+                  <strong>{log.action}</strong>
+                  <small>
+                    {log.entityType}
+                    {log.entityId ? ` · ${log.entityId}` : ''}
+                  </small>
+                </div>
+                <div>
+                  <strong>{log.actor.displayName}</strong>
+                  <small>{log.actor.email}</small>
+                </div>
+                <span>{formatDateTime(log.createdAt)}</span>
+              </div>
+            ))}
           </div>
         </section>
-      </> : <section className="glass-card table-card">
-        <div className="section-heading tight"><div><p className="eyebrow">Audit</p><h2>Hoạt động gần đây</h2></div></div>
-        <div className="admin-audit-list">{logs.map(log => <div className="admin-audit-row" key={log.id}><div><strong>{log.action}</strong><small>{log.entityType}{log.entityId ? ` · ${log.entityId}` : ''}</small></div><div><strong>{log.actor.displayName}</strong><small>{log.actor.email}</small></div><span>{formatDateTime(log.createdAt)}</span></div>)}</div>
-      </section>}
+      )}
     </div>
   );
 }
@@ -2988,9 +4345,9 @@ function ComingSoonView({ view }: { view: ViewMode }) {
     news: 'Tin tức & Sự kiện',
     procedures: 'Thủ tục hành chính',
     users: 'Quản lý người dùng',
-    settings: 'Cài đặt hệ thống'
+    settings: 'Cài đặt hệ thống',
   };
-  
+
   return (
     <div className="coming-soon-container">
       <div className="glass-card coming-soon-card">
@@ -3018,11 +4375,14 @@ function UserGuideView() {
             <p className="eyebrow">Luồng nghiệp vụ</p>
             <h2>Quy trình quản lý nội dung</h2>
           </div>
-          <div className="guide-icon-badge"><HelpCircle size={28} /></div>
+          <div className="guide-icon-badge">
+            <HelpCircle size={28} />
+          </div>
         </div>
         <div className="guide-content">
           <p className="guide-intro">
-            Hệ thống được thiết kế theo cấu trúc phân cấp 3 lớp để tối ưu hóa việc quản lý và tổ chức dữ liệu bài thi.
+            Hệ thống được thiết kế theo cấu trúc phân cấp 3 lớp để tối ưu hóa việc quản lý và tổ
+            chức dữ liệu bài thi.
           </p>
           <div className="guide-steps">
             <div className="step">
@@ -3055,76 +4415,108 @@ function UserGuideView() {
       <div className="guide-grid">
         <section className="glass-card guide-section">
           <div className="card-header">
-            <div className="card-icon blue"><Plus size={20} /></div>
+            <div className="card-icon blue">
+              <Plus size={20} />
+            </div>
             <h3>Thêm mới dữ liệu</h3>
           </div>
           <div className="guide-list">
             <div className="list-item">
               <span className="item-label">Chủ đề</span>
-              <span className="item-desc">Nhấn dấu cộng <Plus size={13} className="inline-icon" /> tại cột "Chủ đề" bên phải màn hình.</span>
+              <span className="item-desc">
+                Nhấn dấu cộng <Plus size={13} className="inline-icon" /> tại cột "Chủ đề" bên phải
+                màn hình.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Bộ câu hỏi</span>
-              <span className="item-desc">Nhấn dấu cộng <Plus size={13} className="inline-icon" /> tại cột "Thiết lập nhanh" bên phải.</span>
+              <span className="item-desc">
+                Nhấn dấu cộng <Plus size={13} className="inline-icon" /> tại cột "Thiết lập nhanh"
+                bên phải.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Câu hỏi</span>
-              <span className="item-desc">Chọn bộ câu hỏi, sau đó nhấn "Thêm câu hỏi" ở góc trên bên phải.</span>
+              <span className="item-desc">
+                Chọn bộ câu hỏi, sau đó nhấn "Thêm câu hỏi" ở góc trên bên phải.
+              </span>
             </div>
           </div>
         </section>
 
         <section className="glass-card guide-section">
           <div className="card-header">
-            <div className="card-icon purple"><Edit size={20} /></div>
+            <div className="card-icon purple">
+              <Edit size={20} />
+            </div>
             <h3>Chỉnh sửa & Lưu</h3>
           </div>
           <div className="guide-list">
             <div className="list-item">
               <span className="item-label">Chỉnh sửa</span>
-              <span className="item-desc">Sử dụng icon cây bút <Edit size={13} className="inline-icon" /> cạnh mỗi mục để thay đổi.</span>
+              <span className="item-desc">
+                Sử dụng icon cây bút <Edit size={13} className="inline-icon" /> cạnh mỗi mục để thay
+                đổi.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Lưu dữ liệu</span>
-              <span className="item-desc">Tại trình soạn thảo, nhấn "Lưu tất cả thay đổi" để cập nhật hệ thống.</span>
+              <span className="item-desc">
+                Tại trình soạn thảo, nhấn "Lưu tất cả thay đổi" để cập nhật hệ thống.
+              </span>
             </div>
           </div>
         </section>
 
         <section className="glass-card guide-section">
           <div className="card-header">
-            <div className="card-icon green"><CheckCircle size={20} /></div>
+            <div className="card-icon green">
+              <CheckCircle size={20} />
+            </div>
             <h3>Xuất bản & Trạng thái</h3>
           </div>
           <div className="guide-list">
             <div className="list-item">
               <span className="item-label">Nháp</span>
-              <span className="item-desc">Trạng thái mặc định, người dùng chưa thể thấy nội dung.</span>
+              <span className="item-desc">
+                Trạng thái mặc định, người dùng chưa thể thấy nội dung.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Hoạt động</span>
-              <span className="item-desc">Nhấn "Xuất bản" để bài thi hiển thị trên ứng dụng Zalo Mini App.</span>
+              <span className="item-desc">
+                Nhấn "Xuất bản" để bài thi hiển thị trên ứng dụng Zalo Mini App.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Đã đóng</span>
-              <span className="item-desc">Dừng bài thi tạm thời, không cho phép người dùng tham gia mới.</span>
+              <span className="item-desc">
+                Dừng bài thi tạm thời, không cho phép người dùng tham gia mới.
+              </span>
             </div>
           </div>
         </section>
 
         <section className="glass-card guide-section">
           <div className="card-header">
-            <div className="card-icon orange"><Trash2 size={20} /></div>
+            <div className="card-icon orange">
+              <Trash2 size={20} />
+            </div>
             <h3>Lưu trữ & Xoá</h3>
           </div>
           <div className="guide-list">
             <div className="list-item">
               <span className="item-label">Lưu trữ</span>
-              <span className="item-desc">Nhấn icon <Trash2 size={13} className="inline-icon" /> để ẩn nội dung khỏi danh sách chính.</span>
+              <span className="item-desc">
+                Nhấn icon <Trash2 size={13} className="inline-icon" /> để ẩn nội dung khỏi danh sách
+                chính.
+              </span>
             </div>
             <div className="list-item">
               <span className="item-label">Lưu ý</span>
-              <span className="item-desc">Hệ thống sử dụng cơ chế xoá mềm, có thể khôi phục lại khi cần.</span>
+              <span className="item-desc">
+                Hệ thống sử dụng cơ chế xoá mềm, có thể khôi phục lại khi cần.
+              </span>
             </div>
           </div>
         </section>
@@ -3133,10 +4525,24 @@ function UserGuideView() {
   );
 }
 
-function Select({ value, onChange, children, ariaLabel }: { value: string; onChange: (value: string) => void; children: React.ReactNode; ariaLabel: string }) {
+function Select({
+  value,
+  onChange,
+  children,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+  ariaLabel: string;
+}) {
   return (
     <span className="select-wrap">
-      <select value={value} onChange={event => onChange(event.target.value)} aria-label={ariaLabel}>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={ariaLabel}
+      >
         {children}
       </select>
       <ChevronDown size={18} />
@@ -3144,10 +4550,22 @@ function Select({ value, onChange, children, ariaLabel }: { value: string; onCha
   );
 }
 
-function StatCard({ label, value, icon: Icon, accent }: { label: string; value: string; icon: LucideIcon; accent: string }) {
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  accent,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  accent: string;
+}) {
   return (
     <article className={`stat-card glass-card accent-${accent}`}>
-      <div className="stat-icon"><Icon size={22} /></div>
+      <div className="stat-icon">
+        <Icon size={22} />
+      </div>
       <span>{label}</span>
       <strong>{value}</strong>
     </article>
@@ -3155,38 +4573,77 @@ function StatCard({ label, value, icon: Icon, accent }: { label: string; value: 
 }
 
 function StatusBadge({ status }: { status: QuizSetStatus }) {
-  return <span className={`status-badge status-${String(status).toLowerCase()}`}>{statusLabel(status)}</span>;
+  return (
+    <span className={`status-badge status-${String(status).toLowerCase()}`}>
+      {statusLabel(status)}
+    </span>
+  );
 }
 
 function IconMenu({ onEdit, onArchive }: { onEdit: () => void; onArchive: () => void }) {
   return (
     <div className="row-actions">
-      <button className="icon-button" onClick={onEdit} aria-label="Sửa"><Edit size={17} /></button>
-      <button className="icon-button danger" onClick={onArchive} aria-label="Lưu trữ"><Trash2 size={17} /></button>
+      <button className="icon-button" onClick={onEdit} aria-label="Sửa">
+        <Edit size={17} />
+      </button>
+      <button className="icon-button danger" onClick={onArchive} aria-label="Lưu trữ">
+        <Trash2 size={17} />
+      </button>
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="metric"><span>{label}</span><strong>{value}</strong></div>;
+  return (
+    <div className="metric">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
 }
 
-function EmptyState({ title, description, actionLabel, onAction }: { title: string; description: string; actionLabel?: string; onAction?: () => void }) {
+function EmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
     <div className="empty-state">
       <FileQuestion size={34} />
       <h3>{title}</h3>
       <p>{description}</p>
-      {actionLabel && onAction && <button className="primary-button compact" onClick={onAction}>{actionLabel}</button>}
+      {actionLabel && onAction && (
+        <button className="primary-button compact" onClick={onAction}>
+          {actionLabel}
+        </button>
+      )}
     </div>
   );
 }
 
-function Notice({ tone, message, onClose }: { tone: 'info' | 'error'; message: string; onClose?: () => void }) {
+function Notice({
+  tone,
+  message,
+  onClose,
+}: {
+  tone: 'info' | 'error';
+  message: string;
+  onClose?: () => void;
+}) {
   return (
     <div className={`notice ${tone}`}>
       <span>{message}</span>
-      {onClose && <button onClick={onClose} aria-label="Đóng thông báo"><X size={16} /></button>}
+      {onClose && (
+        <button onClick={onClose} aria-label="Đóng thông báo">
+          <X size={16} />
+        </button>
+      )}
     </div>
   );
 }
@@ -3196,7 +4653,7 @@ function Modal({
   onClose,
   title,
   children,
-  className = ''
+  className = '',
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -3212,7 +4669,8 @@ function Modal({
   useEffect(() => {
     if (!isOpen) return;
 
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     const focusableSelector = [
       'a[href]',
@@ -3228,7 +4686,7 @@ function Modal({
             (element) =>
               !element.hidden &&
               element.getAttribute('aria-hidden') !== 'true' &&
-              element.getClientRects().length > 0,
+              element.getClientRects().length > 0
           )
         : [];
 
@@ -3274,7 +4732,12 @@ function Modal({
   if (!isOpen) return null;
   const contentClassName = className ? `modal-content ${className}` : 'modal-content';
   return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="modal-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         ref={dialogRef}
         className={contentClassName}
@@ -3285,7 +4748,9 @@ function Modal({
       >
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
-          <button className="icon-button ghost" onClick={onClose} aria-label="Đóng hộp thoại"><X size={20} /></button>
+          <button className="icon-button ghost" onClick={onClose} aria-label="Đóng hộp thoại">
+            <X size={20} />
+          </button>
         </div>
         {children}
       </div>
@@ -3294,4 +4759,3 @@ function Modal({
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
-

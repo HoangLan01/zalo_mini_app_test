@@ -6,6 +6,10 @@ import {
   adminLoginRateLimiter,
   globalRateLimiter,
   globalIpRateLimiter,
+  specialTopicRegistrationIpRateLimiter,
+  specialTopicStartIpRateLimiter,
+  specialTopicSubmitIpRateLimiter,
+  specialTopicSubmitTokenRateLimiter,
   zaloLoginRateLimiter,
 } from '../../middleware/rateLimit.middleware';
 import jwt from 'jsonwebtoken';
@@ -28,7 +32,7 @@ describe('rateLimit.middleware', () => {
       setHeader: jest.fn(),
     };
     nextFunction = jest.fn();
-    
+
     process.env.JWT_SECRET = 'test-secret';
   });
 
@@ -60,9 +64,26 @@ describe('rateLimit.middleware', () => {
     expect(nextFunction).toHaveBeenCalled();
   });
 
+  it('skips the lower generic quota for public special-topic routes', async () => {
+    const hallRequest = {
+      ...mockReq,
+      ip: '203.0.113.206',
+      path: '/special-topics/chuyen-de-1/attempts',
+    } as Request;
+
+    await Promise.all(
+      Array.from({ length: 1500 }, () =>
+        globalRateLimiter(hallRequest, mockRes as Response, nextFunction)
+      )
+    );
+
+    expect(nextFunction).toHaveBeenCalledTimes(1500);
+    expect(mockRes.status).not.toHaveBeenCalledWith(429);
+  });
+
   it('globalIpRateLimiter should strictly use IP and not verify JWT', async () => {
     (mockReq.get as jest.Mock).mockReturnValue('Bearer valid-token');
-    
+
     await globalIpRateLimiter(mockReq as Request, mockRes as Response, nextFunction);
     expect(nextFunction).toHaveBeenCalled();
     // IpLimiter uses getIpOnlyKey, so it should not verify tokens
@@ -75,9 +96,9 @@ describe('rateLimit.middleware', () => {
         zaloLoginRateLimiter(
           { ...mockReq, ip: '203.0.113.200' } as Request,
           mockRes as Response,
-          nextFunction,
-        ),
-      ),
+          nextFunction
+        )
+      )
     );
 
     expect(nextFunction).toHaveBeenCalledTimes(250);
@@ -90,9 +111,9 @@ describe('rateLimit.middleware', () => {
         globalIpRateLimiter(
           { ...mockReq, ip: '203.0.113.202' } as Request,
           mockRes as Response,
-          nextFunction,
-        ),
-      ),
+          nextFunction
+        )
+      )
     );
 
     expect(nextFunction).toHaveBeenCalledTimes(2000);
@@ -107,6 +128,72 @@ describe('rateLimit.middleware', () => {
     }
 
     expect(nextFunction).toHaveBeenCalledTimes(30);
+    expect(mockRes.status).toHaveBeenCalledWith(429);
+  });
+
+  it('allows 500 registrations and 500 attempt starts from one hall IP', async () => {
+    const hallIp = '203.0.113.203';
+
+    await Promise.all(
+      Array.from({ length: 500 }, () =>
+        specialTopicRegistrationIpRateLimiter(
+          { ...mockReq, ip: hallIp } as Request,
+          mockRes as Response,
+          nextFunction
+        )
+      )
+    );
+    await Promise.all(
+      Array.from({ length: 500 }, () =>
+        specialTopicStartIpRateLimiter(
+          { ...mockReq, ip: hallIp } as Request,
+          mockRes as Response,
+          nextFunction
+        )
+      )
+    );
+
+    expect(nextFunction).toHaveBeenCalledTimes(1000);
+    expect(mockRes.status).not.toHaveBeenCalledWith(429);
+  });
+
+  it('allows a 300-submission burst from one IP when attempts use distinct tokens', async () => {
+    const hallIp = '203.0.113.204';
+
+    await Promise.all(
+      Array.from({ length: 300 }, (_, index) => {
+        const request = {
+          ...mockReq,
+          ip: hallIp,
+          get: jest.fn().mockReturnValue(`Bearer participant-token-${index}`),
+        } as unknown as Request;
+        return Promise.all([
+          specialTopicSubmitIpRateLimiter(request, mockRes as Response, nextFunction),
+          specialTopicSubmitTokenRateLimiter(request, mockRes as Response, nextFunction),
+        ]);
+      })
+    );
+
+    expect(nextFunction).toHaveBeenCalledTimes(600);
+    expect(mockRes.status).not.toHaveBeenCalledWith(429);
+  });
+
+  it('limits repeated submits for the same participant token', async () => {
+    const repeatedRequest = {
+      ...mockReq,
+      ip: '203.0.113.205',
+      get: jest.fn().mockReturnValue('Bearer repeated-participant-token'),
+    } as unknown as Request;
+
+    for (let requestNumber = 0; requestNumber < 11; requestNumber += 1) {
+      await specialTopicSubmitTokenRateLimiter(
+        { ...repeatedRequest } as Request,
+        mockRes as Response,
+        nextFunction
+      );
+    }
+
+    expect(nextFunction).toHaveBeenCalledTimes(10);
     expect(mockRes.status).toHaveBeenCalledWith(429);
   });
 });

@@ -23,21 +23,35 @@ const readEnvFile = (relativePath) => {
 
 const isPlaceholder = (value) => {
   if (value === '') return true;
-  return /^(change_me.*|replace_me.*|your_.*|example.*|admin@example\.com|postgresql:\/\/user:password@localhost:5432\/phuong_tungthien|postgresql:\/\/user:password@localhost:5432\/phuong_tung_thien|http:\/\/localhost:\d+|https:\/\/<random>\.trycloudflare\.com|Super Admin|development|strict|false|true|1|2h|8h|\d+)$/.test(value);
+  return /^(change_me.*|replace_me.*|your_.*|example.*|admin@example\.com|postgresql:\/\/user:password@localhost:5432\/phuong_tungthien|postgresql:\/\/user:password@localhost:5432\/phuong_tung_thien|http:\/\/localhost:\d+|https:\/\/<random>\.trycloudflare\.com|Super Admin|development|strict|false|true|1|2h|8h|\d+)$/.test(
+    value
+  );
 };
 
 const checks = [
   {
     file: '.env.example',
-    requiredKeys: ['APP_ID', 'ZMP_TOKEN', 'VITE_API_URL', 'VITE_ZALO_OA_ID', 'VITE_ENABLE_DEV_AUTH'],
+    requiredKeys: [
+      'APP_ID',
+      'ZMP_TOKEN',
+      'VITE_API_URL',
+      'VITE_ZALO_OA_ID',
+      'VITE_ENABLE_DEV_AUTH',
+    ],
     sensitiveKeys: ['APP_ID', 'ZMP_TOKEN', 'VITE_ZALO_OA_ID'],
-    expectFalseKeys: ['VITE_ENABLE_DEV_AUTH']
+    expectFalseKeys: ['VITE_ENABLE_DEV_AUTH'],
   },
   {
     file: 'admin/.env.example',
     requiredKeys: ['VITE_API_URL', 'VITE_BASE_PATH'],
     sensitiveKeys: [],
-    expectFalseKeys: []
+    expectFalseKeys: [],
+  },
+  {
+    file: 'cau-hoi/.env.example',
+    requiredKeys: ['VITE_API_URL'],
+    sensitiveKeys: [],
+    expectFalseKeys: [],
   },
   {
     file: 'backend/.env.example',
@@ -77,7 +91,7 @@ const checks = [
       'ZNS_TEMPLATE_FEEDBACK_UPDATED',
       'CLOUDINARY_CLOUD_NAME',
       'CLOUDINARY_API_KEY',
-      'CLOUDINARY_API_SECRET'
+      'CLOUDINARY_API_SECRET',
     ],
     sensitiveKeys: [
       'DATABASE_URL',
@@ -89,10 +103,10 @@ const checks = [
       'ZALO_OA_ID',
       'CLOUDINARY_CLOUD_NAME',
       'CLOUDINARY_API_KEY',
-      'CLOUDINARY_API_SECRET'
+      'CLOUDINARY_API_SECRET',
     ],
-    expectFalseKeys: ['ENABLE_DEV_AUTH']
-  }
+    expectFalseKeys: ['ENABLE_DEV_AUTH'],
+  },
 ];
 
 const problems = [];
@@ -109,7 +123,9 @@ for (const check of checks) {
   for (const key of check.sensitiveKeys) {
     const value = env.get(key) ?? '';
     if (!isPlaceholder(value)) {
-      problems.push(`${check.file}: ${key} must be blank or a documented placeholder, found "${value}"`);
+      problems.push(
+        `${check.file}: ${key} must be blank or a documented placeholder, found "${value}"`
+      );
     }
   }
 
