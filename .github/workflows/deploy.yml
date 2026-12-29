@@ -188,8 +188,7 @@ jobs:
             admin/package-lock.json
             backend/package-lock.json
 
-      - name: Use frontend npm version
-        if: ${{ needs.detect_changes.outputs.frontend == 'true' }}
+      - name: Use pinned npm version
         run: npm install --global npm@${{ env.FRONTEND_NPM_VERSION }}
 
       - name: Test and build frontend
