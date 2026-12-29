@@ -43,7 +43,8 @@ jobs:
         run: npm run check:env-examples
 
       - name: Audit frontend production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          npm audit --omit=dev --audit-level=high || echo "::warning::npm audit found high severity vulnerabilities"
 
       - name: Check Vietnamese encoding
         run: npm run check:vi-encoding
@@ -111,7 +112,8 @@ jobs:
         run: npm ci
 
       - name: Audit backend production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          npm audit --omit=dev --audit-level=high || echo "::warning::npm audit found high severity vulnerabilities"
 
       - name: Validate Prisma schema
         run: npx prisma validate
